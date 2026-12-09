@@ -563,4 +563,260 @@ with tab_chat:
 
     if regenerate_clicked:
         if not clean_key:
-            st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra
+            st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
+        else:
+            active_chat["messages"].pop()
+            client = get_client(clean_key)
+            contents = build_contents(active_chat["messages"], memory_turns)
+            with st.chat_message("assistant", avatar="⚡"):
+                try:
+                    reply = st.write_stream(
+                        generate_stream(client, contents, system_instruction, temperature)
+                    )
+                    if not reply:
+                        reply = "Nessun segnale testuale ricevuto dal nodo."
+                        st.markdown(reply)
+                    active_chat["messages"].append({"role": "assistant", "content": reply})
+                    st.rerun()
+                except Exception as e:
+                    error_text = str(e)
+                    if "429" in error_text or "RESOURCE_EXHAUSTED" in error_text:
+                        st.error(
+                            "OVERLOAD [ERRORE 429]: limite temporaneo richieste raggiunto sulla chiave in uso. "
+                            "Attendi 60 secondi prima del prossimo invio."
+                        )
+                    else:
+                        st.error(f"SYSTEM ERROR: {error_text}")
+
+    st.caption("AZIONI RAPIDE:")
+    q_cols = st.columns(len(QUICK_ACTIONS))
+    triggered_quick_prompt = None
+    for idx, (label, q_prompt) in enumerate(QUICK_ACTIONS.items()):
+        with q_cols[idx]:
+            if st.button(
+                label,
+                key=f"quick_{idx}",
+                disabled=not bool(active_chat["messages"]),
+                use_container_width=True,
+            ):
+                triggered_quick_prompt = q_prompt
+
+    if triggered_quick_prompt:
+        if not clean_key:
+            st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
+        else:
+            run_assistant_turn(
+                active_chat,
+                triggered_quick_prompt,
+                [],
+                clean_key,
+                memory_turns,
+                system_instruction,
+                temperature,
+            )
+
+    with st.expander("🎙️ COMANDO VOCALE (MICROFONO)"):
+        voice_data = st.audio_input(
+            "Registra un messaggio vocale per ALDO'S AI",
+            key=f"voice_rec_{st.session_state.voice_counter}",
+        )
+        if voice_data is not None and st.button("INVIA MESSAGGIO VOCALE", use_container_width=True):
+            if not clean_key:
+                st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
+            else:
+                audio_att = [
+                    {
+                        "kind": "audio",
+                        "name": "messaggio_vocale.wav",
+                        "mime_type": voice_data.type or "audio/wav",
+                        "bytes": voice_data.getvalue(),
+                    }
+                ]
+                st.session_state.voice_counter += 1
+                run_assistant_turn(
+                    active_chat,
+                    "Ascolta questo messaggio vocale e rispondi in italiano in modo chiaro e utile.",
+                    audio_att,
+                    clean_key,
+                    memory_turns,
+                    system_instruction,
+                    temperature,
+                )
+
+    submission = st.chat_input(
+        "Scrivi un messaggio o clicca l'icona allegati a destra per foto, PDF o file di testo...",
+        accept_file="multiple",
+        file_type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "json", "md", "py"],
+    )
+
+    if submission is not None:
+        prompt_text = (submission.text or "").strip()
+        attached_files = list(submission.files or [])
+
+        if not clean_key:
+            st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
+        elif not prompt_text and not attached_files:
+            st.warning("Scrivi un messaggio oppure allega almeno un file.")
+        else:
+            prepared_atts = prepare_uploaded_attachments(attached_files)
+            effective_prompt = prompt_text or "Analizza i file allegati in dettaglio in italiano."
+            run_assistant_turn(
+                active_chat,
+                effective_prompt,
+                prepared_atts,
+                clean_key,
+                memory_turns,
+                system_instruction,
+                temperature,
+            )
+
+with tab_tracker:
+    st.subheader("Amazon Price Tracker // Monitoraggio Prezzi, Grafico & Confronto AI")
+    st.caption(
+        "Registra prodotti con prezzo target, prova la lettura automatica o registra rilevazioni manuali "
+        "per visualizzare l'andamento storico e confrontare le offerte con ALDO'S AI."
+    )
+
+    with st.form("add_tracker_form", clear_on_submit=True):
+        c1, c2, c3 = st.columns([2, 2, 1])
+        prod_name = c1.text_input("Nome prodotto", placeholder="Es. Cuffie Sony WH-1000XM5")
+        prod_url = c2.text_input("Link Amazon (opzionale)", placeholder="https://www.amazon.it/dp/...")
+        target_price = c3.number_input("Prezzo target (€)", min_value=0.5, max_value=20000.0, value=199.0, step=1.0)
+
+        manual_price = st.number_input(
+            "Prezzo attuale rilevato (€) — usa questo se Amazon blocca il server",
+            min_value=0.0,
+            max_value=20000.0,
+            value=0.0,
+            step=0.5,
+        )
+        auto_fetch = st.checkbox("Tenta lettura automatica dall'URL all'aggiunta", value=True)
+        submitted_track = st.form_submit_button("AGGIUNGI / REGISTRA PREZZO")
+
+    if submitted_track:
+        if not prod_name.strip():
+            st.warning("Inserisci almeno il nome del prodotto.")
+        else:
+            detected_price = None
+            status_msg = ""
+            if auto_fetch and prod_url.strip():
+                detected_price, status_msg = try_fetch_amazon_price(prod_url)
+
+            final_price = detected_price if detected_price is not None else (manual_price if manual_price > 0 else None)
+            if final_price is None:
+                st.warning("Inserisci un prezzo attuale > 0 € oppure disattiva/controlla l'URL.")
+            else:
+                key_id = prod_name.strip()
+                now_str = datetime.datetime.now().strftime("%d/%m %H:%M")
+                if key_id not in st.session_state.price_items:
+                    st.session_state.price_items[key_id] = {
+                        "url": prod_url.strip(),
+                        "target": float(target_price),
+                        "history": [],
+                    }
+                else:
+                    st.session_state.price_items[key_id]["target"] = float(target_price)
+                    if prod_url.strip():
+                        st.session_state.price_items[key_id]["url"] = prod_url.strip()
+
+                st.session_state.price_items[key_id]["history"].append(
+                    {"data": now_str, "prezzo": float(final_price)}
+                )
+                st.success(f"Registrato {key_id}: {final_price:.2f} € ({status_msg or 'rilevazione manuale'}).")
+
+    if not st.session_state.price_items:
+        st.info("Nessun prodotto ancora monitorato. Aggiungine uno dal modulo qui sopra.")
+    else:
+        selected_prod = st.selectbox("Prodotto monitorato", list(st.session_state.price_items.keys()))
+        item = st.session_state.price_items[selected_prod]
+        hist = item["history"]
+        latest_price = hist[-1]["prezzo"]
+        target = item["target"]
+        diff = latest_price - target
+
+        k1, k2, k3 = st.columns(3)
+        k1.metric("PREZZO ATTUALE", f"{latest_price:.2f} €")
+        k2.metric("PREZZO TARGET", f"{target:.2f} €")
+        k3.metric("SCOSTAMENTO", f"{diff:+.2f} €")
+
+        if latest_price <= target:
+            st.success(f"🎯 SOGLIA RAGGIUNTA! Il prezzo attuale ({latest_price:.2f} €) è entro il target di {target:.2f} €.")
+        else:
+            st.info(f"⏳ Sopra il target di {diff:.2f} € rispetto alla soglia desiderata.")
+
+        if item.get("url"):
+            st.markdown(f"**Link prodotto:** [{item['url']}]({item['url']})")
+
+        chart_data = {row["data"]: row["prezzo"] for row in hist}
+        st.line_chart(chart_data, height=220)
+
+        col_a, col_b = st.columns(2)
+        with col_a:
+            if st.button("CHIEDI CONSIGLIO AD ALDO'S AI", use_container_width=True):
+                if not clean_key:
+                    st.warning("Inserisci prima la tua Gemini API Key nella barra laterale.")
+                else:
+                    advice_prompt = (
+                        f"Analizza questo monitoraggio prezzo in italiano: prodotto '{selected_prod}', "
+                        f"prezzo attuale {latest_price:.2f} €, prezzo target {target:.2f} €, "
+                        f"storico rilevazioni: {hist}. Dammi un parere rapido su se conviene comprare o attendere."
+                    )
+                    update_chat_title_if_needed(active_chat, f"Tracker: {selected_prod}")
+                    active_chat["messages"].append({"role": "user", "content": advice_prompt})
+                    client = get_client(clean_key)
+                    try:
+                        chunks = list(
+                            generate_stream(
+                                client,
+                                build_contents(active_chat["messages"], memory_turns),
+                                system_instruction,
+                                temperature,
+                            )
+                        )
+                        reply = "".join(chunks) or "Nessuna risposta."
+                        active_chat["messages"].append({"role": "assistant", "content": reply})
+                        st.success("Analisi aggiunta nella scheda 'CHAT, FOTO, PDF & VOCE'!")
+                    except Exception as e:
+                        st.error(f"Errore durante l'analisi: {e}")
+        with col_b:
+            if st.button("RIMUOVI PRODOTTO", use_container_width=True):
+                del st.session_state.price_items[selected_prod]
+                st.rerun()
+
+        if len(st.session_state.price_items) >= 2:
+            st.divider()
+            st.subheader("⚔️ Confronto AI tra 2 prodotti monitorati")
+            prod_keys = list(st.session_state.price_items.keys())
+            cmp1, cmp2 = st.columns(2)
+            p_a = cmp1.selectbox("Prodotto A", prod_keys, index=0, key="cmp_a")
+            p_b = cmp2.selectbox("Prodotto B", prod_keys, index=1, key="cmp_b")
+            if st.button("CONFRONTA PRODOTTI CON ALDO'S AI", use_container_width=True):
+                if not clean_key:
+                    st.warning("Inserisci prima la tua Gemini API Key nella barra laterale.")
+                elif p_a == p_b:
+                    st.warning("Seleziona due prodotti diversi per confrontarli.")
+                else:
+                    info_a = st.session_state.price_items[p_a]
+                    info_b = st.session_state.price_items[p_b]
+                    cmp_prompt = (
+                        f"Confronta in italiano questi due prodotti monitorati e crea una tabella sintetica con pro, contro e rapporto qualità/prezzo:\n"
+                        f"- Prodotto A: {p_a} | Prezzo attuale: {info_a['history'][-1]['prezzo']:.2f} € | Target: {info_a['target']:.2f} €\n"
+                        f"- Prodotto B: {p_b} | Prezzo attuale: {info_b['history'][-1]['prezzo']:.2f} € | Target: {info_b['target']:.2f} €"
+                    )
+                    update_chat_title_if_needed(active_chat, f"Confronto: {p_a} vs {p_b}")
+                    active_chat["messages"].append({"role": "user", "content": cmp_prompt})
+                    client = get_client(clean_key)
+                    try:
+                        chunks = list(
+                            generate_stream(
+                                client,
+                                build_contents(active_chat["messages"], memory_turns),
+                                system_instruction,
+                                temperature,
+                            )
+                        )
+                        reply = "".join(chunks) or "Nessuna risposta."
+                        active_chat["messages"].append({"role": "assistant", "content": reply})
+                        st.success("Confronto completato! Aprilo nella scheda 'CHAT, FOTO, PDF & VOCE'.")
+                    except Exception as e:
+                        st.error(f"Errore durante il confronto: {e}")
