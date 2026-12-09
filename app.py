@@ -291,23 +291,59 @@ def build_contents(messages: list[dict], limit: int) -> list[types.Content]:
     return contents
 
 
-def generate_stream(
+def extract_sources(response) -> list[str]:
+    sources: list[str] = []
+    candidates = getattr(response, "candidates", None) or []
+    for cand in candidates:
+        meta = getattr(cand, "grounding_metadata", None)
+        chunks = getattr(meta, "grounding_chunks", None) or []
+        for ch in chunks:
+            web = getattr(ch, "web", None)
+            uri = getattr(web, "uri", None) if web else None
+            title = getattr(web, "title", None) if web else None
+            if uri and uri not in sources:
+                sources.append(f"[{title or uri}]({uri})")
+    return sources
+
+
+def run_generation(
     client: genai.Client,
     contents: list[types.Content],
     system_instruction: str,
     temperature: float,
+    use_web_search: bool,
 ):
+    tools = [types.Tool(google_search=types.GoogleSearch())] if use_web_search else None
+    config = types.GenerateContentConfig(
+        system_instruction=system_instruction,
+        temperature=temperature,
+        tools=tools,
+    )
+
+    if use_web_search:
+        resp = client.models.generate_content(
+            model="gemini-3.5-flash-lite",
+            contents=contents,
+            config=config,
+        )
+        text = resp.text or ""
+        sources = extract_sources(resp)
+        if sources:
+            text += "\n\n**Fonti web:** " + " · ".join(sources[:5])
+        return text, False
+
     response_stream = client.models.generate_content_stream(
         model="gemini-3.5-flash-lite",
         contents=contents,
-        config=types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            temperature=temperature,
-        ),
+        config=config,
     )
-    for chunk in response_stream:
-        if chunk.text:
-            yield chunk.text
+
+    def _stream():
+        for chunk in response_stream:
+            if chunk.text:
+                yield chunk.text
+
+    return _stream(), True
 
 
 def format_chat_markdown(messages: list[dict], title: str) -> str:
@@ -374,6 +410,23 @@ def try_fetch_amazon_price(url: str) -> tuple[float | None, str]:
         return None, "Controllo automatico bloccato dal sito: inserisci il prezzo a mano."
 
 
+def render_generation_output(
+    client: genai.Client,
+    contents: list[types.Content],
+    system_instruction: str,
+    temperature: float,
+    use_web_search: bool,
+) -> str:
+    output, is_stream = run_generation(
+        client, contents, system_instruction, temperature, use_web_search
+    )
+    if is_stream:
+        reply = st.write_stream(output)
+        return reply or "Nessun segnale testuale ricevuto dal nodo."
+    st.markdown(output)
+    return output or "Nessun segnale testuale ricevuto dal nodo."
+
+
 def run_assistant_turn(
     chat: dict,
     user_text: str,
@@ -382,6 +435,7 @@ def run_assistant_turn(
     memory_turns: int,
     system_instruction: str,
     temperature: float,
+    use_web_search: bool,
 ) -> None:
     update_chat_title_if_needed(chat, user_text)
     chat["messages"].append({"role": "user", "content": user_text, "attachments": attachments})
@@ -402,12 +456,9 @@ def run_assistant_turn(
 
     with st.chat_message("assistant", avatar="⚡"):
         try:
-            reply = st.write_stream(
-                generate_stream(client, contents, system_instruction, temperature)
+            reply = render_generation_output(
+                client, contents, system_instruction, temperature, use_web_search
             )
-            if not reply:
-                reply = "Nessun segnale testuale ricevuto dal nodo."
-                st.markdown(reply)
             chat["messages"].append({"role": "assistant", "content": reply})
             st.rerun()
         except Exception as e:
@@ -416,6 +467,12 @@ def run_assistant_turn(
                 st.error(
                     "LIMIT QUOTA [429]: troppe richieste in poco tempo sulla chiave in uso. "
                     "Attendi circa 60 secondi e riprova."
+                )
+            elif use_web_search:
+                st.error(
+                    f"WEB SEARCH ERROR: {error_text}\n\n"
+                    "Se la tua chiave non supporta Google Search Grounding su questo modello, "
+                    "disattiva 'WEB SEARCH (LIVE)' nella sidebar e riprova."
                 )
             else:
                 st.error(f"SYSTEM ERROR: {error_text}")
@@ -468,6 +525,12 @@ with st.sidebar:
         type="password",
         placeholder="AIzaSy...",
         help="Chiave gratuita da aistudio.google.com; resta solo nella sessione browser.",
+    )
+
+    use_web_search = st.checkbox(
+        "WEB SEARCH (LIVE)",
+        value=False,
+        help="Attiva la ricerca Google per info aggiornate (può dipendere dal piano/quota della chiave).",
     )
 
     preset_choice = st.selectbox("MODULO", list(PRESETS.keys()))
@@ -542,8 +605,9 @@ if clean_key != st.session_state.active_key:
     get_client.clear()
     st.session_state.active_key = clean_key
 
+search_tag = " · WEB SEARCH ON" if use_web_search else ""
 status_html = (
-    '<span class="cyber-badge online">● ONLINE // CHIAVE PERSONALE ATTIVA</span>'
+    f'<span class="cyber-badge online">● ONLINE // CHIAVE PERSONALE ATTIVA{search_tag}</span>'
     if clean_key
     else '<span class="cyber-badge">▲ STANDBY // INSERISCI GEMINI API KEY</span>'
 )
@@ -585,12 +649,9 @@ with tab_chat:
             st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
             with st.chat_message("assistant", avatar="⚡"):
                 try:
-                    reply = st.write_stream(
-                        generate_stream(client, contents, system_instruction, temperature)
+                    reply = render_generation_output(
+                        client, contents, system_instruction, temperature, use_web_search
                     )
-                    if not reply:
-                        reply = "Nessun segnale testuale ricevuto dal nodo."
-                        st.markdown(reply)
                     active_chat["messages"].append({"role": "assistant", "content": reply})
                     st.rerun()
                 except Exception as e:
@@ -615,6 +676,7 @@ with tab_chat:
                 memory_turns,
                 system_instruction,
                 temperature,
+                use_web_search,
             )
 
     with st.expander("Input Vocale"):
@@ -638,6 +700,7 @@ with tab_chat:
                     memory_turns,
                     system_instruction,
                     temperature,
+                    use_web_search,
                 )
 
     submission = st.chat_input(
@@ -665,6 +728,7 @@ with tab_chat:
                 memory_turns,
                 system_instruction,
                 temperature,
+                use_web_search,
             )
 
 with tab_tracker:
@@ -747,9 +811,13 @@ with tab_tracker:
                     client = get_client(clean_key)
                     st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
                     try:
-                        reply = "".join(
-                            generate_stream(client, build_contents(active_chat["messages"], memory_turns), system_instruction, temperature)
-                        ) or "Nessuna risposta."
+                        reply = render_generation_output(
+                            client,
+                            build_contents(active_chat["messages"], memory_turns),
+                            system_instruction,
+                            temperature,
+                            use_web_search,
+                        )
                         active_chat["messages"].append({"role": "assistant", "content": reply})
                         st.success("Analisi aggiunta nella scheda NEURAL CHAT.")
                     except Exception as e:
@@ -783,9 +851,13 @@ with tab_tracker:
                     client = get_client(clean_key)
                     st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
                     try:
-                        reply = "".join(
-                            generate_stream(client, build_contents(active_chat["messages"], memory_turns), system_instruction, temperature)
-                        ) or "Nessuna risposta."
+                        reply = render_generation_output(
+                            client,
+                            build_contents(active_chat["messages"], memory_turns),
+                            system_instruction,
+                            temperature,
+                            use_web_search,
+                        )
                         active_chat["messages"].append({"role": "assistant", "content": reply})
                         st.success("Confronto aggiunto nella scheda NEURAL CHAT.")
                     except Exception as e:
