@@ -211,30 +211,6 @@ PRESETS = {
     "Custom // Personalizzato": "",
 }
 
-INTERACTION_PRESETS = {
-    "Collaborativo & Proattivo": (
-        "Interagisci in modo collaborativo: se la richiesta è ambigua o incompleta, "
-        "chiarisci brevemente i punti chiave e proponi un prossimo passo utile."
-    ),
-    "Solo Risposta Diretta": (
-        "Interagisci in modo asciutto e diretto: rispondi subito senza preamboli, "
-        "senza fare domande superflue e senza riempitivi."
-    ),
-    "Guida Passo-Passo": (
-        "Interagisci come una guida pratica: scomponi i ragionamenti in passaggi chiari "
-        "e verifica con me i punti critici quando serve."
-    ),
-    "Scrivi tu...": "",
-}
-
-REPLY_STYLE_PRESETS = {
-    "Chiaro & Pratico": "Rispondi in modo chiaro, ordinato e concreto in italiano.",
-    "Flash / Ultra-Sintetico": "Rispondi in modo ultra-sintetico, per punti essenziali, senza giri di parole.",
-    "Approfondito & Strutturato": "Rispondi in modo completo e ben organizzato, con sezioni chiare ed esempi quando aiutano.",
-    "Informale / Street": "Rispondi con un tono sciolto, diretto e naturale, senza rigidità.",
-    "Scrivi tu...": "",
-}
-
 DEFAULT_QUICK_ACTIONS = {
     "3 Punti": "Riassumi in 3 punti elenco chiari l'ultimo argomento o file inviato.",
     "Semplice": "Spiega l'ultimo argomento in modo semplice con un esempio pratico.",
@@ -324,11 +300,11 @@ if "voice_counter" not in st.session_state:
 if "last_call_time" not in st.session_state:
     st.session_state.last_call_time = None
 
-if "custom_interaction_text" not in st.session_state:
-    st.session_state.custom_interaction_text = ""
+if "behavior_prompt" not in st.session_state:
+    st.session_state.behavior_prompt = ""
 
-if "custom_reply_style_text" not in st.session_state:
-    st.session_state.custom_reply_style_text = ""
+if "response_style_prompt" not in st.session_state:
+    st.session_state.response_style_prompt = ""
 
 
 def get_active_chat() -> dict:
@@ -434,8 +410,8 @@ def export_backup_json() -> str:
         "exported_at": datetime.datetime.now().isoformat(),
         "chats": st.session_state.chats,
         "price_items": st.session_state.price_items,
-        "custom_interaction_text": st.session_state.custom_interaction_text,
-        "custom_reply_style_text": st.session_state.custom_reply_style_text,
+        "behavior_prompt": st.session_state.behavior_prompt,
+        "response_style_prompt": st.session_state.response_style_prompt,
     }
     return json.dumps(payload, ensure_ascii=False, indent=2)
 
@@ -593,40 +569,31 @@ with st.sidebar:
     st.divider()
     st.header("INTERAZIONE & STILE")
 
-    interaction_choice = st.selectbox(
-        "COME INTERAGISCE CON TE",
-        list(INTERACTION_PRESETS.keys()),
-        index=0,
+    st.session_state.behavior_prompt = st.text_area(
+        "COME SI COMPORTA CON TE",
+        value=st.session_state.behavior_prompt,
+        placeholder="Scrivi tu come deve comportarsi con te (es. vai subito al punto, fai una domanda solo se serve, proponi alternative...)",
     )
-    if interaction_choice == "Scrivi tu...":
-        st.session_state.custom_interaction_text = st.text_area(
-            "Scrivi come deve interagire con te",
-            value=st.session_state.custom_interaction_text,
-            placeholder="Es. Fai una sola domanda se ti manca un dato, altrimenti proponi subito opzioni concrete.",
-        )
-        interaction_rule = st.session_state.custom_interaction_text.strip()
-    else:
-        interaction_rule = INTERACTION_PRESETS[interaction_choice]
 
-    reply_style_choice = st.selectbox(
+    st.session_state.response_style_prompt = st.text_area(
         "COME TI RISPONDE",
-        list(REPLY_STYLE_PRESETS.keys()),
-        index=0,
+        value=st.session_state.response_style_prompt,
+        placeholder="Scrivi tu il tuo stile di risposta (es. punti brevi, tono diretto, schemi chiari, niente giri di parole...)",
     )
-    if reply_style_choice == "Scrivi tu...":
-        st.session_state.custom_reply_style_text = st.text_area(
-            "Scrivi come deve risponderti",
-            value=st.session_state.custom_reply_style_text,
-            placeholder="Es. Usa punti elenco brevi, tono diretto, niente giri di parole.",
-        )
-        reply_style_rule = st.session_state.custom_reply_style_text.strip()
-    else:
-        reply_style_rule = REPLY_STYLE_PRESETS[reply_style_choice]
 
-    system_instruction = " ".join(
-        part.strip()
-        for part in [base_instruction, interaction_rule, reply_style_rule]
-        if part and part.strip()
+    behavior_rule = (
+        f"Comportamento con l'utente: {st.session_state.behavior_prompt.strip()}"
+        if st.session_state.behavior_prompt.strip()
+        else ""
+    )
+    reply_style_rule = (
+        f"Stile di risposta richiesto: {st.session_state.response_style_prompt.strip()}"
+        if st.session_state.response_style_prompt.strip()
+        else ""
+    )
+
+    system_instruction = "\n".join(
+        part for part in [base_instruction.strip(), behavior_rule, reply_style_rule] if part
     )
 
     temperature = st.slider("CREATIVITÀ", min_value=0.0, max_value=1.5, value=0.3, step=0.1)
@@ -678,10 +645,10 @@ with st.sidebar:
                     st.session_state.active_chat_id = loaded["chats"][0]["id"]
                 if isinstance(loaded.get("price_items"), dict):
                     st.session_state.price_items = loaded["price_items"]
-                if isinstance(loaded.get("custom_interaction_text"), str):
-                    st.session_state.custom_interaction_text = loaded["custom_interaction_text"]
-                if isinstance(loaded.get("custom_reply_style_text"), str):
-                    st.session_state.custom_reply_style_text = loaded["custom_reply_style_text"]
+                if isinstance(loaded.get("behavior_prompt"), str):
+                    st.session_state.behavior_prompt = loaded["behavior_prompt"]
+                if isinstance(loaded.get("response_style_prompt"), str):
+                    st.session_state.response_style_prompt = loaded["response_style_prompt"]
                 st.success("Backup ripristinato.")
                 st.rerun()
             except Exception as e:
