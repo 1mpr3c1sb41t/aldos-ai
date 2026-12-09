@@ -3,6 +3,8 @@ import datetime
 import json
 import mimetypes
 import re
+import urllib.parse
+import urllib.request
 from pathlib import Path
 from zoneinfo import ZoneInfo
 import streamlit as st
@@ -37,6 +39,20 @@ TIMEZONES = {
     "America/Los_Angeles": "America/Los_Angeles",
     "America/Sao_Paulo": "America/Sao_Paulo",
     "Asia/Tokyo": "Asia/Tokyo",
+}
+
+LANGUAGE_WIKI_CODES = {
+    "Italian": "it",
+    "English": "en",
+    "Spanish": "es",
+    "French": "fr",
+    "German": "de",
+    "Portuguese": "pt",
+    "Japanese": "ja",
+    "Korean": "ko",
+    "Arabic": "ar",
+    "Russian": "ru",
+    "Chinese": "zh",
 }
 
 
@@ -77,6 +93,94 @@ def _sync_timezone_with_country() -> None:
             return
     st.session_state.timezone_choice = "Custom"
     st.session_state.custom_timezone = mapped_tz
+
+
+def _resolve_wiki_lang(language_choice: str, sample_text: str = "") -> str:
+    if language_choice in LANGUAGE_WIKI_CODES:
+        return LANGUAGE_WIKI_CODES[language_choice]
+    lower = sample_text.lower()
+    if any(ch in sample_text for ch in "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん"):
+        return "ja"
+    if any(ch in sample_text for ch in "가나다라마바사아자차카타파하"):
+        return "ko"
+    if any("\u0600" <= ch <= "\u06ff" for ch in sample_text):
+        return "ar"
+    if any("\u0400" <= ch <= "\u04ff" for ch in sample_text):
+        return "ru"
+    if any("\u4e00" <= ch <= "\u9fff" for ch in sample_text):
+        return "zh"
+    if any(w in lower.split() for w in ["the", "and", "what", "who", "history", "of", "is"]):
+        return "en"
+    if any(w in lower.split() for w in ["el", "la", "los", "las", "qué", "historia", "de"]):
+        return "es"
+    if any(w in lower.split() for w in ["le", "la", "les", "quoi", "histoire", "des"]):
+        return "fr"
+    if any(w in lower.split() for w in ["der", "die", "das", "und", "geschichte", "von"]):
+        return "de"
+    return "it"
+
+
+def _http_get_json(url: str) -> dict:
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "AldosAIViceTerminal/1.0 (https://example.local; contact@example.local)",
+            "Accept": "application/json",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read().decode("utf-8", errors="replace"))
+
+
+def search_wikipedia(query: str, lang: str = "it") -> dict:
+    clean_q = " ".join((query or "").strip().split())
+    if not clean_q:
+        return {"ok": False, "error": "Inserisci un termine o argomento da cercare su Wikipedia."}
+
+    safe_lang = re.sub(r"[^a-z-]", "", (lang or "it").lower()) or "it"
+    encoded_title = urllib.parse.quote(clean_q.replace(" ", "_"), safe="")
+    summary_url = f"https://{safe_lang}.wikipedia.org/api/rest_v1/page/summary/{encoded_title}"
+
+    try:
+        data = _http_get_json(summary_url)
+        if data.get("type") == "disambiguation" or not data.get("extract"):
+            search_q = urllib.parse.quote(clean_q)
+            search_url = (
+                f"https://{safe_lang}.wikipedia.org/w/api.php"
+                f"?action=query&list=search&srsearch={search_q}&format=json&srlimit=1"
+            )
+            s_data = _http_get_json(search_url)
+            hits = s_data.get("query", {}).get("search", [])
+            if hits:
+                best_title = hits[0].get("title", clean_q)
+                best_encoded = urllib.parse.quote(best_title.replace(" ", "_"), safe="")
+                data = _http_get_json(f"https://{safe_lang}.wikipedia.org/api/rest_v1/page/summary/{best_encoded}")
+
+        extract = (data.get("extract") or "").strip()
+        if not extract:
+            return {"ok": False, "error": f"Nessun estratto trovato su {safe_lang}.wikipedia.org per '{clean_q}'."}
+
+        thumb_url = ""
+        if isinstance(data.get("thumbnail"), dict):
+            thumb_url = data["thumbnail"].get("source") or ""
+
+        page_url = ""
+        if isinstance(data.get("content_urls"), dict):
+            page_url = data.get("content_urls", {}).get("desktop", {}).get("page") or ""
+        if not page_url:
+            page_url = f"https://{safe_lang}.wikipedia.org/wiki/{urllib.parse.quote(data.get('title', clean_q).replace(' ', '_'))}"
+
+        return {
+            "ok": True,
+            "lang": safe_lang,
+            "title": data.get("title") or clean_q,
+            "description": data.get("description") or "",
+            "extract": extract,
+            "url": page_url,
+            "thumbnail": thumb_url,
+        }
+    except Exception as exc:
+        return {"ok": False, "error": f"Errore Wikipedia ({safe_lang}): {exc}"}
 
 
 def _load_avatar_source(candidates: list[str], fallback: str) -> str:
@@ -573,6 +677,12 @@ if "active_key" not in st.session_state:
 if "price_items" not in st.session_state:
     st.session_state.price_items = {}
 
+if "wiki_result" not in st.session_state:
+    st.session_state.wiki_result = None
+
+if "wiki_error" not in st.session_state:
+    st.session_state.wiki_error = ""
+
 if "voice_counter" not in st.session_state:
     st.session_state.voice_counter = 0
 
@@ -823,9 +933,31 @@ def run_assistant_turn(
     memory_turns: int,
     system_instruction: str,
     temperature: float,
+    language_choice: str = "Auto // Any Language in the World",
 ) -> None:
+    effective_user_text = user_text
+    wiki_lang = _resolve_wiki_lang(language_choice, user_text)
+    if re.search(r"\b(wiki|wikipedia)\b", user_text, re.IGNORECASE) and not attachments:
+        wiki_topic = re.sub(
+            r"\b(cerca su|su|in|from|search|wiki|wikipedia|dimmi|cosa dice)\b",
+            " ",
+            user_text,
+            flags=re.IGNORECASE,
+        )
+        wiki_topic = " ".join(wiki_topic.split()).strip(" :,-?")
+        if wiki_topic:
+            w_res = search_wikipedia(wiki_topic, lang=wiki_lang)
+            if w_res.get("ok"):
+                st.session_state.wiki_result = w_res
+                st.session_state.wiki_error = ""
+                effective_user_text = (
+                    f"{user_text}\n\n"
+                    f"[Wikipedia Source: {w_res['title']} ({w_res['lang']}.wikipedia.org) - {w_res['url']}]\n"
+                    f"{w_res['extract']}"
+                )
+
     update_chat_title_if_needed(chat, user_text)
-    chat["messages"].append({"role": "user", "content": user_text, "attachments": attachments})
+    chat["messages"].append({"role": "user", "content": effective_user_text, "attachments": attachments})
 
     with st.chat_message("user", avatar=USER_AVATAR):
         for att in attachments:
@@ -1124,7 +1256,7 @@ st.markdown(
     f"""
     <div class="vice-header">
         <div class="vice-title">ALDO'S AI</div>
-        <div class="vice-subtitle">LEONIDA NIGHT TERMINAL // ALL WORLD LANGUAGES // ZERO-COST CLIENT KEY</div>
+        <div class="vice-subtitle">LEONIDA NIGHT TERMINAL // ALL WORLD LANGUAGES // WIKIPEDIA & ZERO-COST CLIENT KEY</div>
         {status_html}
         <span class="vice-badge">🇮🇹 ITALIA: {_format_italian_dt()}</span>
         <span class="vice-badge">📍 {st.session_state.origin_country.upper()} // {_get_tz_name()}</span>
@@ -1133,7 +1265,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-tab_chat, tab_tracker = st.tabs(["NEURAL CHAT", "PRICE TRACKER // KEEPA"])
+tab_chat, tab_wiki, tab_tracker = st.tabs(["NEURAL CHAT", "WIKIPEDIA // LOOKUP", "PRICE TRACKER // KEEPA"])
 
 with tab_chat:
     b_col1, b_col2, b_col3, b_col4, b_col5 = st.columns(5)
@@ -1388,6 +1520,7 @@ with tab_chat:
                 memory_turns,
                 system_instruction,
                 temperature,
+                language_choice,
             )
 
     with st.expander("Voice Input"):
@@ -1412,6 +1545,7 @@ with tab_chat:
                     memory_turns,
                     system_instruction,
                     temperature,
+                    language_choice,
                 )
 
     submission = st.chat_input(
@@ -1440,7 +1574,83 @@ with tab_chat:
                 memory_turns,
                 system_instruction,
                 temperature,
+                language_choice,
             )
+
+with tab_wiki:
+    st.subheader("Wikipedia // Knowledge Lookup")
+    st.caption(
+        "Cerca un argomento su Wikipedia nella lingua selezionata o in italiano e invialo in chat "
+        "per analizzarlo o riassumerlo."
+    )
+
+    w_col1, w_col2 = st.columns([3, 1])
+    wiki_query = w_col1.text_input(
+        "Argomento o titolo Wikipedia",
+        placeholder="Es. Leonardo da Vinci, Buco nero, Alan Turing...",
+    )
+    wiki_lang_options = ["Auto / Lingua Attiva"] + sorted(LANGUAGE_WIKI_CODES.keys())
+    wiki_lang_choice = w_col2.selectbox("Edizione Wikipedia", wiki_lang_options, index=0)
+
+    if st.button("CERCA SU WIKIPEDIA", use_container_width=True):
+        target_wiki_lang = (
+            _resolve_wiki_lang(language_choice, wiki_query)
+            if wiki_lang_choice == "Auto / Lingua Attiva"
+            else LANGUAGE_WIKI_CODES.get(wiki_lang_choice, "it")
+        )
+        res = search_wikipedia(wiki_query, lang=target_wiki_lang)
+        if res.get("ok"):
+            st.session_state.wiki_result = res
+            st.session_state.wiki_error = ""
+        else:
+            st.session_state.wiki_result = None
+            st.session_state.wiki_error = res.get("error", "Errore sconosciuto.")
+
+    if st.session_state.wiki_error:
+        st.warning(st.session_state.wiki_error)
+
+    w_res = st.session_state.wiki_result
+    if isinstance(w_res, dict) and w_res.get("ok"):
+        st.markdown(
+            f"""
+            <div class="blackops-box">
+                <div class="vice-subtitle" style="margin-top:0;">WIKIPEDIA // {w_res['lang'].upper()}.WIKIPEDIA.ORG</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        info_left, info_right = st.columns([3, 1] if w_res.get("thumbnail") else [1, 0.01])
+        with info_left:
+            st.markdown(f"### {w_res['title']}")
+            if w_res.get("description"):
+                st.caption(w_res["description"])
+            st.write(w_res["extract"])
+            st.markdown(f"[Apri voce su Wikipedia]({w_res['url']})")
+        if w_res.get("thumbnail"):
+            with info_right:
+                st.image(w_res["thumbnail"], caption=w_res["title"], use_container_width=True)
+
+        if st.button("INVIA IN CHAT E ANALIZZA CON AI", use_container_width=True):
+            if not clean_key:
+                st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
+            else:
+                wiki_prompt = (
+                    f"Analizza e riassumi in modo chiaro e strutturato questa voce di Wikipedia:\n"
+                    f"Titolo: {w_res['title']}\n"
+                    f"Fonte: {w_res['url']}\n"
+                    f"Estratto: {w_res['extract']}"
+                )
+                run_assistant_turn(
+                    active_chat,
+                    wiki_prompt,
+                    [],
+                    clean_key,
+                    active_model_id,
+                    memory_turns,
+                    system_instruction,
+                    temperature,
+                    language_choice,
+                )
 
 with tab_tracker:
     st.subheader("Price Tracker // ASIN & Keepa Hub")
