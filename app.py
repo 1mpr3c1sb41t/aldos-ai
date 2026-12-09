@@ -1,170 +1,171 @@
 import datetime
 import json
 import re
-import urllib.request
 import streamlit as st
 from google import genai
 from google.genai import types
 
 st.set_page_config(
-    page_title="ALDO'S AI // CYBER TERMINAL",
+    page_title="ALDO'S AI // VICE TERMINAL",
     page_icon="⚡",
     layout="wide",
 )
 
-CYBERPUNK_CSS = """
+GTA6_CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Space+Grotesk:wght@400;600;700&family=Share+Tech+Mono&display=swap');
 
 :root {
-    --bg-dark: #07080f;
-    --bg-panel: #0d1021;
-    --neon-cyan: #00f3ff;
-    --neon-pink: #ff007f;
-    --neon-yellow: #fcee0a;
-    --text-main: #e2e8f0;
+    --vice-night: #090714;
+    --vice-panel: #130f26;
+    --vice-pink: #ff2a85;
+    --vice-cyan: #00e5ff;
+    --vice-gold: #ffb800;
+    --vice-text: #f3efff;
 }
 
 .stApp {
-    background-color: var(--bg-dark);
+    background-color: var(--vice-night);
     background-image:
-        linear-gradient(rgba(0, 243, 255, 0.035) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(0, 243, 255, 0.035) 1px, transparent 1px),
-        radial-gradient(circle at 15% 15%, rgba(255, 0, 127, 0.12), transparent 40%),
-        radial-gradient(circle at 85% 80%, rgba(0, 243, 255, 0.12), transparent 40%);
-    background-size: 36px 36px, 36px 36px, 100% 100%, 100% 100%;
-    color: var(--text-main);
-    font-family: 'Rajdhani', sans-serif;
+        linear-gradient(180deg, rgba(255, 42, 133, 0.08) 0%, rgba(9, 7, 20, 0.96) 38%),
+        radial-gradient(circle at 82% 14%, rgba(255, 184, 0, 0.16), transparent 36%),
+        radial-gradient(circle at 18% 78%, rgba(0, 229, 255, 0.14), transparent 42%);
+    color: var(--vice-text);
+    font-family: 'Space Grotesk', sans-serif;
 }
 
 section[data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #090b16 0%, #0e1226 100%);
-    border-right: 1px solid rgba(0, 243, 255, 0.32);
+    background: linear-gradient(180deg, #0c081b 0%, #16102e 100%);
+    border-right: 2px solid rgba(255, 42, 133, 0.45);
 }
 
 section[data-testid="stSidebar"] h1,
 section[data-testid="stSidebar"] h2,
 section[data-testid="stSidebar"] h3 {
-    font-family: 'Orbitron', sans-serif;
-    color: var(--neon-cyan) !important;
-    letter-spacing: 1px;
+    font-family: 'Syne', sans-serif;
+    color: var(--vice-cyan) !important;
+    letter-spacing: 1.5px;
     text-transform: uppercase;
 }
 
-.cyber-header {
-    border: 1px solid var(--neon-cyan);
-    background: linear-gradient(135deg, rgba(13, 16, 33, 0.94), rgba(22, 11, 34, 0.94));
-    padding: 1rem 1.3rem;
+.vice-header {
+    border: 1px solid rgba(0, 229, 255, 0.55);
+    background: linear-gradient(115deg, rgba(22, 14, 42, 0.95) 0%, rgba(58, 15, 54, 0.92) 60%, rgba(20, 32, 56, 0.95) 100%);
+    padding: 1.05rem 1.35rem;
     margin-bottom: 1rem;
-    clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
-    box-shadow: 0 0 18px rgba(0, 243, 255, 0.14);
+    border-radius: 4px;
+    border-left: 5px solid var(--vice-pink);
+    box-shadow: 0 10px 28px rgba(255, 42, 133, 0.14);
 }
 
-.cyber-title {
-    font-family: 'Orbitron', sans-serif;
-    font-size: 1.9rem;
+.vice-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 2.05rem;
     font-weight: 800;
-    letter-spacing: 3px;
+    letter-spacing: 2.5px;
     margin: 0;
-    color: #ffffff;
-    text-shadow: -2px 0 var(--neon-pink), 2px 0 var(--neon-cyan);
+    background: linear-gradient(90deg, #ffffff 0%, #ff77b5 48%, #00e5ff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
 }
 
-.cyber-subtitle {
+.vice-subtitle {
     font-family: 'Share Tech Mono', monospace;
-    font-size: 0.8rem;
-    color: var(--neon-cyan);
+    font-size: 0.78rem;
+    color: var(--vice-gold);
     margin-top: 0.25rem;
-    letter-spacing: 1px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
 }
 
-.cyber-badge {
+.vice-badge {
     display: inline-block;
     font-family: 'Share Tech Mono', monospace;
     font-size: 0.72rem;
-    padding: 0.18rem 0.55rem;
+    padding: 0.2rem 0.6rem;
     margin-top: 0.55rem;
-    border: 1px solid var(--neon-yellow);
-    color: var(--neon-yellow);
-    background: rgba(252, 238, 10, 0.08);
-    text-transform: uppercase;
-    letter-spacing: 1.2px;
+    border: 1px solid var(--vice-gold);
+    color: var(--vice-gold);
+    background: rgba(255, 184, 0, 0.1);
+    border-radius: 3px;
+    letter-spacing: 1px;
 }
 
-.cyber-badge.online {
-    border-color: var(--neon-cyan);
-    color: var(--neon-cyan);
-    background: rgba(0, 243, 255, 0.1);
+.vice-badge.online {
+    border-color: var(--vice-cyan);
+    color: var(--vice-cyan);
+    background: rgba(0, 229, 255, 0.12);
 }
 
 div[data-testid="stChatMessage"] {
-    background: rgba(13, 16, 33, 0.86);
-    border: 1px solid rgba(0, 243, 255, 0.28);
-    border-left: 4px solid var(--neon-cyan);
+    background: rgba(19, 15, 38, 0.9);
+    border: 1px solid rgba(0, 229, 255, 0.25);
+    border-left: 4px solid var(--vice-cyan);
     border-radius: 4px;
-    padding: 0.8rem 1rem;
+    padding: 0.85rem 1.05rem;
     margin-bottom: 0.75rem;
-    font-size: 1.03rem;
 }
 
 div[data-testid="stChatMessage"]:nth-of-type(even) {
-    border-color: rgba(255, 0, 127, 0.32);
-    border-left: 4px solid var(--neon-pink);
+    border-color: rgba(255, 42, 133, 0.3);
+    border-left: 4px solid var(--vice-pink);
 }
 
 .stButton > button, .stDownloadButton > button {
-    font-family: 'Orbitron', sans-serif !important;
-    font-size: 0.68rem !important;
+    font-family: 'Syne', sans-serif !important;
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
     letter-spacing: 0.8px;
     text-transform: uppercase;
-    color: var(--neon-cyan) !important;
-    background: rgba(0, 243, 255, 0.06) !important;
-    border: 1px solid rgba(0, 243, 255, 0.65) !important;
-    border-radius: 2px !important;
+    color: #ffffff !important;
+    background: rgba(255, 42, 133, 0.16) !important;
+    border: 1px solid rgba(0, 229, 255, 0.7) !important;
+    border-radius: 3px !important;
 }
 
 .stButton > button:hover, .stDownloadButton > button:hover {
-    background: var(--neon-cyan) !important;
-    color: #07080f !important;
+    background: linear-gradient(90deg, var(--vice-pink), var(--vice-cyan)) !important;
+    color: #090714 !important;
+    border-color: #ffffff !important;
 }
 
 .stButton > button:disabled, .stDownloadButton > button:disabled {
     opacity: 0.35 !important;
     border-color: #475569 !important;
-    color: #64748b !important;
+    color: #94a3b8 !important;
 }
 
 div[data-testid="stChatInput"] textarea,
 div[data-testid="stTextInput"] input,
 div[data-testid="stTextArea"] textarea {
-    background-color: #0a0d1c !important;
-    color: #f8fafc !important;
-    border: 1px solid rgba(0, 243, 255, 0.4) !important;
-    font-family: 'Share Tech Mono', monospace !important;
+    background-color: #0e0a1f !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(0, 229, 255, 0.45) !important;
+    font-family: 'Space Grotesk', sans-serif !important;
 }
 
 div[data-testid="stChatInput"] textarea:focus,
 div[data-testid="stTextInput"] input:focus {
-    border-color: var(--neon-pink) !important;
-    box-shadow: 0 0 12px rgba(255, 0, 127, 0.35) !important;
+    border-color: var(--vice-pink) !important;
+    box-shadow: 0 0 12px rgba(255, 42, 133, 0.35) !important;
 }
 
 div[data-testid="stMetric"] {
-    background: rgba(0, 243, 255, 0.05);
-    border: 1px solid rgba(0, 243, 255, 0.22);
-    padding: 0.45rem 0.65rem;
-    border-radius: 3px;
+    background: rgba(255, 42, 133, 0.08);
+    border: 1px solid rgba(0, 229, 255, 0.28);
+    padding: 0.5rem 0.7rem;
+    border-radius: 4px;
 }
 
 div[data-testid="stMetricValue"] {
-    font-family: 'Orbitron', sans-serif !important;
-    color: var(--neon-yellow) !important;
-    font-size: 1.1rem !important;
+    font-family: 'Syne', sans-serif !important;
+    color: var(--vice-gold) !important;
+    font-size: 1.15rem !important;
 }
 </style>
 """
 
-st.markdown(CYBERPUNK_CSS, unsafe_allow_html=True)
+st.markdown(GTA6_CSS, unsafe_allow_html=True)
 
 AI_MODELS = {
     "Free // Gemini 4 Hydrogen (Veloce)": "gemini-4-hydrogen",
@@ -208,23 +209,64 @@ DEPTH_MODES = {
     "Analisi Profonda": " Fornisci una spiegazione completa, ben strutturata, con passaggi dettagliati ed esempi.",
 }
 
-QUICK_ACTIONS = {
-    "📐 Passaggi & Formula": (
-        "Risolvi o spiega l'ultimo problema/argomento mostrando formule in LaTeX, "
-        "tutti i passaggi intermedi e il risultato finale verificato."
-    ),
-    "📝 Esercizio Simile": (
-        "Crea un esercizio simile a quello appena trattato (di difficoltà equivalente) con soluzione "
-        "passo passo in fondo."
-    ),
-    "🗺️ Schema / Mappa": (
-        "Crea uno schema riassuntivo chiaro e ordinato dei concetti e delle formule/date chiave "
-        "dell'ultimo argomento o file."
-    ),
-    "🔍 Controlla Errori": (
-        "Controlla l'ultimo svolgimento, testo o foto inviata: individua eventuali errori di calcolo, "
-        "concetto o unità di misura e mostra la correzione."
-    ),
+DEFAULT_QUICK_ACTIONS = {
+    "3 Punti": "Riassumi in 3 punti elenco chiari l'ultimo argomento o file inviato.",
+    "Semplice": "Spiega l'ultimo argomento in modo semplice con un esempio pratico.",
+    "Bug / Fix": "Analizza l'ultimo codice o testo inviato, trova eventuali problemi e miglioralo.",
+    "EN <-> IT": "Traduci l'ultimo messaggio o documento (dall'inglese all'italiano o viceversa).",
+}
+
+QUICK_ACTIONS_BY_PRESET = {
+    "STEM-Tutor // Matematica & Fisica": {
+        "Passaggi & Formula": (
+            "Risolvi o spiega l'ultimo problema/argomento mostrando formule in LaTeX, "
+            "tutti i passaggi intermedi e il risultato finale verificato."
+        ),
+        "Esercizio Simile": (
+            "Crea un esercizio simile a quello appena trattato (di difficoltà equivalente) con soluzione "
+            "passo passo in fondo."
+        ),
+        "Schema / Mappa": (
+            "Crea uno schema riassuntivo chiaro e ordinato dei concetti e delle formule chiave "
+            "dell'ultimo argomento o file."
+        ),
+        "Controlla Errori": (
+            "Controlla l'ultimo svolgimento, testo o foto inviata: individua eventuali errori di calcolo, "
+            "concetto o unità di misura e mostra la correzione."
+        ),
+    },
+    "Study-Coach // Tutte le Materie": {
+        "Riassunto Chiave": "Fai un riassunto ordinato e chiaro dei punti essenziali dell'ultimo argomento o file.",
+        "Domande Orale": "Fammi 4 domande d'interrogazione/verifica sull'ultimo argomento, poi dammi i punti chiave delle risposte.",
+        "Schema / Mappa": "Crea uno schema riassuntivo con concetti, date/nomi/formule chiave e collegamenti.",
+        "Semplice": "Spiega l'ultimo argomento con parole semplici e un esempio concreto.",
+    },
+    "Netrunner // Generale": DEFAULT_QUICK_ACTIONS,
+    "Match-Analyst // Calcio & Quote": {
+        "Lettura Match": "Analizza l'ultimo match o scenario indicato evidenziando forma, ritmo e fattori chiave.",
+        "Mercati Gol": "Valuta in modo ragionato i mercati gol (Over/Under, Gol/NoGol) e le possibili variabili.",
+        "Punti Chiave": "Elenca i 4 fattori principali che possono indirizzare l'esito dell'incontro.",
+        "Sintesi Flash": "Dammi una sintesi rapida e diretta in poche righe.",
+    },
+    "Prompt-Forge // Generatore Prompt": {
+        "Prompt Pro": "Trasforma l'ultima richiesta in un prompt strutturato, chiaro e ad alta efficacia.",
+        "Variante Breve": "Crea una versione compatta e diretta del prompt.",
+        "Aggiungi Vincoli": "Arricchisci il prompt con vincoli, criteri di qualità e casi limite.",
+        "Formato JSON": "Riscrivi il prompt chiedendo un output strutturato in formato JSON.",
+    },
+    "Code-Hacker // Programmazione": {
+        "Trova Bug": "Trova eventuali bug, errori logici o edge case nell'ultimo codice e mostrami la correzione.",
+        "Ottimizza": "Ottimizza l'ultimo codice per leggibilità, pulizia e prestazioni.",
+        "Commenta Codice": "Restituisci l'ultimo codice con commenti essenziali e chiari.",
+        "Test / Esempio": "Mostra un esempio pratico di utilizzo o casi di test per l'ultimo codice.",
+    },
+    "Optic-Scanner // Foto & PDF": {
+        "Estrai Dati": "Estrai e organizza in modo pulito i dati, testi o numeri principali dall'ultimo allegato.",
+        "Riassunto": "Riassumi in modo chiaro e sintetico l'ultimo documento o immagine inviata.",
+        "Punti Critici": "Segnala eventuali ambiguità, parti illeggibili o dettagli importanti nell'allegato.",
+        "Spiega Allegato": "Spiega in modo semplice e ordinato ciò che mostra l'ultimo allegato.",
+    },
+    "Custom // Personalizzato": DEFAULT_QUICK_ACTIONS,
 }
 
 IMAGE_MIMES = {"image/png", "image/jpeg", "image/webp"}
@@ -269,6 +311,26 @@ def update_chat_title_if_needed(chat: dict, prompt_text: str) -> None:
     if chat["title"].startswith("Sessione #") and prompt_text.strip():
         clean = " ".join(prompt_text.strip().split())
         chat["title"] = (clean[:24] + "…") if len(clean) > 24 else clean
+
+
+def extract_asin(text: str) -> str:
+    if not text:
+        return ""
+    match = re.search(
+        r"(?:/dp/|/gp/product/|/product/|asin=|/exec/obidos/ASIN/)([A-Z0-9]{10})",
+        text,
+        re.IGNORECASE,
+    )
+    if match:
+        return match.group(1).upper()
+    cleaned = text.strip().upper()
+    if re.fullmatch(r"[A-Z0-9]{10}", cleaned):
+        return cleaned
+    return ""
+
+
+def build_keepa_url(asin: str, domain_id: int = 8) -> str:
+    return f"https://keepa.com/#!product/{domain_id}-{asin}" if asin else ""
 
 
 @st.cache_resource
@@ -358,33 +420,6 @@ def prepare_uploaded_attachments(files: list) -> list[dict]:
             decoded = raw_bytes.decode("utf-8", errors="replace")[:30000]
             prepared.append({"kind": "text_doc", "name": name, "mime_type": "text/plain", "text": decoded})
     return prepared
-
-
-def try_fetch_amazon_price(url: str) -> tuple[float | None, str]:
-    if not url.strip():
-        return None, "Inserisci un URL prodotto."
-    try:
-        req = urllib.request.Request(
-            url.strip(),
-            headers={
-                "User-Agent": (
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                    "AppleWebKit/537.36 (KHTML, like Gecko) "
-                    "Chrome/124.0.0.0 Safari/537.36"
-                ),
-                "Accept-Language": "it-IT,it;q=0.9,en-US;q=0.8",
-            },
-        )
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            html = resp.read().decode("utf-8", errors="ignore")
-        matches = re.findall(r"(?:€|EUR)\s*([0-9]{1,4}(?:[.,][0-9]{2})?)", html)
-        for raw in matches:
-            val = float(raw.replace(",", "."))
-            if 1.0 <= val <= 15000.0:
-                return val, "Prezzo rilevato automaticamente."
-        return None, "Prezzo non leggibile automaticamente: inseriscilo a mano."
-    except Exception:
-        return None, "Controllo automatico bloccato dal sito: inserisci il prezzo a mano."
 
 
 def run_assistant_turn(
@@ -582,23 +617,23 @@ if clean_key != st.session_state.active_key:
     st.session_state.active_key = clean_key
 
 status_html = (
-    f'<span class="cyber-badge online">● ONLINE // {active_model_id.upper()}</span>'
+    f'<span class="vice-badge online">● VICE LINK ONLINE // {active_model_id.upper()}</span>'
     if clean_key
-    else '<span class="cyber-badge">▲ STANDBY // INSERISCI GEMINI API KEY</span>'
+    else '<span class="vice-badge">▲ STANDBY // INSERISCI GEMINI API KEY</span>'
 )
 
 st.markdown(
     f"""
-    <div class="cyber-header">
-        <div class="cyber-title">ALDO'S AI</div>
-        <div class="cyber-subtitle">CYBER TERMINAL // FREE TIER ENGINE + ZERO-COST CLIENT KEY</div>
+    <div class="vice-header">
+        <div class="vice-title">ALDO'S AI</div>
+        <div class="vice-subtitle">LEONIDA NIGHT TERMINAL // FREE TIER & ZERO-COST CLIENT KEY</div>
         {status_html}
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-tab_chat, tab_tracker = st.tabs(["NEURAL CHAT", "PRICE TRACKER"])
+tab_chat, tab_tracker = st.tabs(["NEURAL CHAT", "PRICE TRACKER // KEEPA"])
 
 with tab_chat:
     for msg in active_chat["messages"]:
@@ -635,11 +670,17 @@ with tab_chat:
                 except Exception as e:
                     st.error(f"SYSTEM ERROR: {e}")
 
-    q_cols = st.columns(len(QUICK_ACTIONS))
+    active_quick_actions = QUICK_ACTIONS_BY_PRESET.get(preset_choice, DEFAULT_QUICK_ACTIONS)
+    q_cols = st.columns(len(active_quick_actions))
     triggered_quick_prompt = None
-    for idx, (label, q_prompt) in enumerate(QUICK_ACTIONS.items()):
+    for idx, (label, q_prompt) in enumerate(active_quick_actions.items()):
         with q_cols[idx]:
-            if st.button(label, key=f"quick_{idx}", disabled=not bool(active_chat["messages"]), use_container_width=True):
+            if st.button(
+                label,
+                key=f"quick_{preset_choice}_{idx}",
+                disabled=not bool(active_chat["messages"]),
+                use_container_width=True,
+            ):
                 triggered_quick_prompt = q_prompt
 
     if triggered_quick_prompt:
@@ -710,76 +751,110 @@ with tab_chat:
             )
 
 with tab_tracker:
-    st.subheader("Price Tracker // Monitoraggio & Confronto")
+    st.subheader("Price Tracker // ASIN & Keepa Hub")
+    st.caption(
+        "Inserisci nome, prezzo attuale, target e (opzionale) link/ASIN Amazon per generare il link Keepa "
+        "e monitorare lo storico."
+    )
 
     with st.form("add_tracker_form", clear_on_submit=True):
         c1, c2, c3 = st.columns([2, 2, 1])
-        prod_name = c1.text_input("Prodotto", placeholder="Es. Cuffie Sony WH-1000XM5")
-        prod_url = c2.text_input("URL (opzionale)", placeholder="https://www.amazon.it/dp/...")
-        target_price = c3.number_input("Target (€)", min_value=0.5, max_value=20000.0, value=199.0, step=1.0)
-
-        manual_price = st.number_input(
-            "Prezzo attuale (€) — da usare se il controllo automatico viene bloccato",
-            min_value=0.0,
-            max_value=20000.0,
-            value=0.0,
-            step=0.5,
+        prod_name = c1.text_input("Prodotto", placeholder="Es. SSD NVMe 1TB")
+        prod_link_or_asin = c2.text_input(
+            "Link Amazon o ASIN (opzionale)",
+            placeholder="https://www.amazon.it/dp/B0... oppure B0...",
         )
-        auto_fetch = st.checkbox("Prova lettura automatica dall'URL", value=True)
-        submitted_track = st.form_submit_button("AGGIUNGI / REGISTRA")
+        target_price = c3.number_input("Target (€)", min_value=0.5, max_value=20000.0, value=99.0, step=1.0)
+
+        t_col1, t_col2 = st.columns([2, 1])
+        current_price = t_col1.number_input("Prezzo attuale (€)", min_value=0.0, max_value=20000.0, value=0.0, step=0.5)
+        keepa_domain = t_col2.selectbox(
+            "Store Keepa",
+            options=[("Amazon.it (8)", 8), ("Amazon.com (1)", 1), ("Amazon.de (3)", 3)],
+            format_func=lambda x: x[0],
+        )
+        submitted_track = st.form_submit_button("SALVA / AGGIORNA PREZZO")
 
     if submitted_track:
         if not prod_name.strip():
             st.warning("Inserisci il nome del prodotto.")
+        elif current_price <= 0:
+            st.warning("Inserisci un prezzo attuale maggiore di 0 €.")
         else:
-            detected_price, status_msg = (try_fetch_amazon_price(prod_url) if (auto_fetch and prod_url.strip()) else (None, ""))
-            final_price = detected_price if detected_price is not None else (manual_price if manual_price > 0 else None)
-            if final_price is None:
-                st.warning("Inserisci un prezzo attuale maggiore di 0 €.")
-            else:
-                key_id = prod_name.strip()
-                now_str = datetime.datetime.now().strftime("%d/%m %H:%M")
-                if key_id not in st.session_state.price_items:
-                    st.session_state.price_items[key_id] = {"url": prod_url.strip(), "target": float(target_price), "history": []}
-                else:
-                    st.session_state.price_items[key_id]["target"] = float(target_price)
-                    if prod_url.strip():
-                        st.session_state.price_items[key_id]["url"] = prod_url.strip()
+            key_id = prod_name.strip()
+            now_str = datetime.datetime.now().strftime("%d/%m %H:%M")
+            detected_asin = extract_asin(prod_link_or_asin)
+            keepa_link = build_keepa_url(detected_asin, keepa_domain[1])
 
-                st.session_state.price_items[key_id]["history"].append({"data": now_str, "prezzo": float(final_price)})
-                st.success(f"Registrato {key_id}: {final_price:.2f} € ({status_msg or 'manuale'}).")
+            if key_id not in st.session_state.price_items:
+                st.session_state.price_items[key_id] = {
+                    "url": prod_link_or_asin.strip(),
+                    "asin": detected_asin,
+                    "keepa_url": keepa_link,
+                    "target": float(target_price),
+                    "history": [],
+                }
+            else:
+                st.session_state.price_items[key_id]["target"] = float(target_price)
+                if prod_link_or_asin.strip():
+                    st.session_state.price_items[key_id]["url"] = prod_link_or_asin.strip()
+                if detected_asin:
+                    st.session_state.price_items[key_id]["asin"] = detected_asin
+                    st.session_state.price_items[key_id]["keepa_url"] = keepa_link
+
+            st.session_state.price_items[key_id]["history"].append({"data": now_str, "prezzo": float(current_price)})
+            st.success(f"Registrato {key_id}: {current_price:.2f} €.")
 
     all_prod_names = list(st.session_state.price_items.keys())
-    visible_prod_names = [
-        p for p in all_prod_names if not filter_query or filter_query in p.lower()
-    ]
+    only_hit_target = st.checkbox("Solo target raggiunti", value=False)
+
+    visible_prod_names = []
+    for p in all_prod_names:
+        if filter_query and filter_query not in p.lower():
+            continue
+        p_info = st.session_state.price_items[p]
+        p_latest = p_info["history"][-1]["prezzo"]
+        if only_hit_target and p_latest > p_info["target"]:
+            continue
+        visible_prod_names.append(p)
 
     if not all_prod_names:
         st.info("Nessun prodotto monitorato.")
     elif not visible_prod_names:
-        st.info("Nessun prodotto corrisponde al filtro nella sidebar.")
+        st.info("Nessun prodotto corrisponde ai filtri attivi.")
     else:
         selected_prod = st.selectbox("Seleziona prodotto", visible_prod_names)
         item = st.session_state.price_items[selected_prod]
         hist = item["history"]
-        latest_price = hist[-1]["prezzo"]
+        prices = [row["prezzo"] for row in hist]
+        latest_price = prices[-1]
+        min_price = min(prices)
+        max_price = max(prices)
+        avg_price = sum(prices) / len(prices)
         target = item["target"]
-        diff = latest_price - target
+        diff_target = latest_price - target
+        pct_vs_avg = ((latest_price - avg_price) / avg_price * 100) if avg_price > 0 else 0.0
 
-        k1, k2, k3 = st.columns(3)
+        k1, k2, k3, k4 = st.columns(4)
         k1.metric("ATTUALE", f"{latest_price:.2f} €")
-        k2.metric("TARGET", f"{target:.2f} €")
-        k3.metric("SCOSTAMENTO", f"{diff:+.2f} €")
+        k2.metric("TARGET", f"{target:.2f} €", delta=f"{diff_target:+.2f} €")
+        k3.metric("MIN / MAX", f"{min_price:.0f} / {max_price:.0f} €")
+        k4.metric("VS MEDIA", f"{pct_vs_avg:+.1f}%")
 
         if latest_price <= target:
             st.success(f"Target raggiunto ({latest_price:.2f} € <= {target:.2f} €).")
         else:
-            st.info(f"Sopra il target di {diff:.2f} €.")
+            st.info(f"Sopra il target di {diff_target:.2f} € (media registrata: {avg_price:.2f} €).")
 
-        if item.get("url"):
-            st.markdown(f"**Link:** [{item['url']}]({item['url']})")
+        info_cols = st.columns(2)
+        if item.get("asin"):
+            info_cols[0].markdown(f"**ASIN:** `{item['asin']}`")
+        if item.get("keepa_url"):
+            info_cols[1].markdown(f"**Keepa:** [Apri grafico Keepa]({item['keepa_url']})")
+        elif item.get("url"):
+            info_cols[0].markdown(f"**Link/Rif:** `{item['url']}`")
 
-        st.line_chart({row["data"]: row["prezzo"] for row in hist}, height=210)
+        st.line_chart({row["data"]: row["prezzo"] for row in hist}, height=215)
 
         col_a, col_b = st.columns(2)
         with col_a:
@@ -788,20 +863,25 @@ with tab_tracker:
                     st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
                 else:
                     advice_prompt = (
-                        f"Analizza in italiano il prodotto '{selected_prod}': prezzo attuale {latest_price:.2f} €, "
-                        f"target {target:.2f} €, storico {hist}. Conviene comprare ora o aspettare?"
+                        f"Analizza in italiano il prodotto '{selected_prod}' (ASIN: {item.get('asin') or 'n/d'}): "
+                        f"prezzo attuale {latest_price:.2f} €, target {target:.2f} €, "
+                        f"min {min_price:.2f} €, max {max_price:.2f} €, media {avg_price:.2f} €, "
+                        f"storico {hist}. Conviene comprare ora o aspettare?"
                     )
                     update_chat_title_if_needed(active_chat, f"Tracker: {selected_prod}")
                     active_chat["messages"].append({"role": "user", "content": advice_prompt})
                     client = get_client(clean_key)
                     st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
                     try:
-                        reply = st.write_stream(
-                            generate_stream(client, active_model_id, build_contents(active_chat["messages"], memory_turns), system_instruction, temperature)
-                        )
-                        if not reply:
-                            reply = "Nessuna risposta."
-                            st.markdown(reply)
+                        reply = "".join(
+                            generate_stream(
+                                client,
+                                active_model_id,
+                                build_contents(active_chat["messages"], memory_turns),
+                                system_instruction,
+                                temperature,
+                            )
+                        ) or "Nessuna risposta."
                         active_chat["messages"].append({"role": "assistant", "content": reply})
                         st.success("Analisi aggiunta nella scheda NEURAL CHAT.")
                     except Exception as e:
@@ -834,12 +914,15 @@ with tab_tracker:
                     client = get_client(clean_key)
                     st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
                     try:
-                        reply = st.write_stream(
-                            generate_stream(client, active_model_id, build_contents(active_chat["messages"], memory_turns), system_instruction, temperature)
-                        )
-                        if not reply:
-                            reply = "Nessuna risposta."
-                            st.markdown(reply)
+                        reply = "".join(
+                            generate_stream(
+                                client,
+                                active_model_id,
+                                build_contents(active_chat["messages"], memory_turns),
+                                system_instruction,
+                                temperature,
+                            )
+                        ) or "Nessuna risposta."
                         active_chat["messages"].append({"role": "assistant", "content": reply})
                         st.success("Confronto aggiunto nella scheda NEURAL CHAT.")
                     except Exception as e:
