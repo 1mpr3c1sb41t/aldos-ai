@@ -1,5 +1,7 @@
+import base64
 import datetime
 import json
+import mimetypes
 import re
 from pathlib import Path
 import streamlit as st
@@ -7,12 +9,34 @@ from google import genai
 from google.genai import types
 
 BASE_DIR = Path(__file__).resolve().parent
-# SOPRA (utente) = l'uomo | SOTTO (assistente) = la ragazza
-USER_LOGO_PATH = BASE_DIR / "user-avatar.png"
-ASSISTANT_LOGO_PATH = BASE_DIR / "gta-vi.png"
 
-USER_AVATAR = str(USER_LOGO_PATH) if USER_LOGO_PATH.exists() else "🕶️"
-ASSISTANT_AVATAR = str(ASSISTANT_LOGO_PATH) if ASSISTANT_LOGO_PATH.exists() else "⚡"
+
+def _load_avatar_source(candidates: list[str], fallback: str) -> str:
+    for name in candidates:
+        p = BASE_DIR / name
+        if p.exists() and p.is_file():
+            try:
+                raw = p.read_bytes()
+                if raw:
+                    mime, _ = mimetypes.guess_type(p.name)
+                    if not mime:
+                        mime = "image/png"
+                    b64 = base64.b64encode(raw).decode("ascii")
+                    return f"data:{mime};base64,{b64}"
+            except Exception:
+                return str(p)
+    return fallback
+
+
+# SOPRA (utente) = uomo | SOTTO (assistente) = ragazza
+USER_AVATAR = _load_avatar_source(
+    ["user-avatar.png", "user_avatar.png", "uomo.png", "man.png", "avatar-user.png"],
+    "🕶️",
+)
+ASSISTANT_AVATAR = _load_avatar_source(
+    ["gta-vi.png", "gta_vi.png", "ragazza.png", "woman.png", "assistant-avatar.png"],
+    "⚡",
+)
 PAGE_ICON = ASSISTANT_AVATAR
 
 st.set_page_config(
@@ -149,6 +173,7 @@ div[data-testid="stChatMessage"] {
     border-radius: 4px;
     padding: 0.85rem 1.05rem;
     margin-bottom: 0.75rem;
+    align-items: center !important;
 }
 
 div[data-testid="stChatMessage"]:nth-of-type(even) {
@@ -156,23 +181,33 @@ div[data-testid="stChatMessage"]:nth-of-type(even) {
     border-left: 4px solid var(--vice-pink);
 }
 
+/* Avatar uniforme per utente e assistente, escludendo immagini allegate (stImage) */
+div[data-testid="stChatMessage"] > div:first-child,
+div[data-testid="stChatMessage"] > div:first-child > div,
 div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"],
 div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] > div {
-    width: 46px !important;
-    height: 46px !important;
-    min-width: 46px !important;
-    min-height: 46px !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    max-width: 44px !important;
+    max-height: 44px !important;
+    flex: 0 0 44px !important;
     border-radius: 8px !important;
     overflow: hidden !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
 }
 
+div[data-testid="stChatMessage"] img:not([data-testid="stImage"] img):not([alt]),
 div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] img {
-    width: 46px !important;
-    height: 46px !important;
-    min-width: 46px !important;
-    min-height: 46px !important;
-    max-width: 46px !important;
-    max-height: 46px !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    max-width: 44px !important;
+    max-height: 44px !important;
     object-fit: cover !important;
     object-position: center top !important;
     border-radius: 8px !important;
@@ -266,15 +301,19 @@ div[data-testid="stMetricValue"] {
         margin-bottom: 0.6rem;
     }
 
+    div[data-testid="stChatMessage"] > div:first-child,
+    div[data-testid="stChatMessage"] > div:first-child > div,
     div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"],
     div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] > div,
-    div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] img {
-        width: 40px !important;
-        height: 40px !important;
-        min-width: 40px !important;
-        min-height: 40px !important;
-        max-width: 40px !important;
-        max-height: 40px !important;
+    div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] img,
+    div[data-testid="stChatMessage"] img:not([data-testid="stImage"] img):not([alt]) {
+        width: 38px !important;
+        height: 38px !important;
+        min-width: 38px !important;
+        min-height: 38px !important;
+        max-width: 38px !important;
+        max-height: 38px !important;
+        flex: 0 0 38px !important;
         border-radius: 7px !important;
     }
 
