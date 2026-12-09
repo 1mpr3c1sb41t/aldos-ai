@@ -97,6 +97,15 @@ section[data-testid="stSidebar"] h3 {
     background: rgba(0, 243, 255, 0.1);
 }
 
+.search-box {
+    background: rgba(10, 13, 28, 0.92);
+    border: 1px solid rgba(0, 243, 255, 0.35);
+    border-left: 4px solid var(--neon-yellow);
+    padding: 0.85rem 1rem;
+    border-radius: 4px;
+    margin: 0.5rem 0 1rem 0;
+}
+
 div[data-testid="stChatMessage"] {
     background: rgba(13, 16, 33, 0.86);
     border: 1px solid rgba(0, 243, 255, 0.28);
@@ -143,6 +152,12 @@ div[data-testid="stTextArea"] textarea {
     font-family: 'Share Tech Mono', monospace !important;
 }
 
+div[data-testid="stChatInput"] textarea:focus,
+div[data-testid="stTextInput"] input:focus {
+    border-color: var(--neon-pink) !important;
+    box-shadow: 0 0 12px rgba(255, 0, 127, 0.35) !important;
+}
+
 div[data-testid="stMetric"] {
     background: rgba(0, 243, 255, 0.05);
     border: 1px solid rgba(0, 243, 255, 0.22);
@@ -159,6 +174,15 @@ div[data-testid="stMetricValue"] {
 """
 
 st.markdown(CYBERPUNK_CSS, unsafe_allow_html=True)
+
+AI_MODELS = {
+    "Free // Gemini 4 Hydrogen (Veloce)": "gemini-4-hydrogen",
+    "Free // Gemini 3.8 Flash (Bilanciato)": "gemini-3.8-flash",
+    "Free // Gemini 3.5 Flash-Lite (Leggero)": "gemini-3.5-flash-lite",
+    "Max Power // Gemini 4 Carbon (Paid API)": "gemini-4-carbon",
+    "Pro Coding // Gemini 4 Neon (Paid API)": "gemini-4-neon",
+    "Deep Pro // Gemini 3.1 Pro Preview": "gemini-3.1-pro-preview",
+}
 
 PRESETS = {
     "STEM-Tutor // Matematica & Fisica": (
@@ -244,6 +268,9 @@ if "voice_counter" not in st.session_state:
 if "last_call_time" not in st.session_state:
     st.session_state.last_call_time = None
 
+if "live_search_result" not in st.session_state:
+    st.session_state.live_search_result = None
+
 
 def get_active_chat() -> dict:
     for c in st.session_state.chats:
@@ -306,8 +333,30 @@ def extract_sources(response) -> list[str]:
     return sources
 
 
+def execute_live_web_search(
+    client: genai.Client,
+    model_id: str,
+    query: str,
+    temperature: float,
+) -> tuple[str, list[str]]:
+    resp = client.models.generate_content(
+        model=model_id,
+        contents=(
+            f"Cerca sul web informazioni aggiornate su: {query}\n"
+            "Rispondi in italiano in modo chiaro, sintetico e ordinato, indicando date o dettagli rilevanti."
+        ),
+        config=types.GenerateContentConfig(
+            system_instruction="Sei un assistente di ricerca web preciso e aggiornato in italiano.",
+            temperature=temperature,
+            tools=[types.Tool(google_search=types.GoogleSearch())],
+        ),
+    )
+    return resp.text or "Nessun risultato testuale trovato.", extract_sources(resp)
+
+
 def run_generation(
     client: genai.Client,
+    model_id: str,
     contents: list[types.Content],
     system_instruction: str,
     temperature: float,
@@ -322,7 +371,7 @@ def run_generation(
 
     if use_web_search:
         resp = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
+            model=model_id,
             contents=contents,
             config=config,
         )
@@ -333,7 +382,7 @@ def run_generation(
         return text, False
 
     response_stream = client.models.generate_content_stream(
-        model="gemini-3.5-flash-lite",
+        model=model_id,
         contents=contents,
         config=config,
     )
@@ -412,13 +461,14 @@ def try_fetch_amazon_price(url: str) -> tuple[float | None, str]:
 
 def render_generation_output(
     client: genai.Client,
+    model_id: str,
     contents: list[types.Content],
     system_instruction: str,
     temperature: float,
     use_web_search: bool,
 ) -> str:
     output, is_stream = run_generation(
-        client, contents, system_instruction, temperature, use_web_search
+        client, model_id, contents, system_instruction, temperature, use_web_search
     )
     if is_stream:
         reply = st.write_stream(output)
@@ -432,6 +482,7 @@ def run_assistant_turn(
     user_text: str,
     attachments: list[dict],
     clean_key: str,
+    model_id: str,
     memory_turns: int,
     system_instruction: str,
     temperature: float,
@@ -457,7 +508,7 @@ def run_assistant_turn(
     with st.chat_message("assistant", avatar="⚡"):
         try:
             reply = render_generation_output(
-                client, contents, system_instruction, temperature, use_web_search
+                client, model_id, contents, system_instruction, temperature, use_web_search
             )
             chat["messages"].append({"role": "assistant", "content": reply})
             st.rerun()
@@ -468,11 +519,17 @@ def run_assistant_turn(
                     "LIMIT QUOTA [429]: troppe richieste in poco tempo sulla chiave in uso. "
                     "Attendi circa 60 secondi e riprova."
                 )
+            elif "403" in error_text or "404" in error_text or "PERMISSION_DENIED" in error_text:
+                st.error(
+                    f"MODELLO NON ABILITATO O CHIAVE SENZA ACCESSO: {error_text}\n\n"
+                    "Se hai selezionato un modello 'Paid API' su una chiave gratuita, "
+                    "passa a un modello 'Free //' nella sidebar."
+                )
             elif use_web_search:
                 st.error(
                     f"WEB SEARCH ERROR: {error_text}\n\n"
                     "Se la tua chiave non supporta Google Search Grounding su questo modello, "
-                    "disattiva 'WEB SEARCH (LIVE)' nella sidebar e riprova."
+                    "disattiva 'WEB SEARCH IN CHAT' o cambia livello AI."
                 )
             else:
                 st.error(f"SYSTEM ERROR: {error_text}")
@@ -482,13 +539,30 @@ active_chat = get_active_chat()
 
 with st.sidebar:
     st.header("CHAT HISTORY")
+    filter_query = st.text_input(
+        "FILTRO SESSIONI / PRODOTTI",
+        placeholder="Filtra chat o prodotti...",
+        help="Filtra l'elenco delle chat salvate e dei prodotti nel Price Tracker.",
+    ).strip().lower()
+
     if st.button("+ NUOVA CHAT", use_container_width=True):
         new_c = make_chat(f"Sessione #{len(st.session_state.chats) + 1:02d}")
         st.session_state.chats.insert(0, new_c)
         st.session_state.active_chat_id = new_c["id"]
         st.rerun()
 
-    for idx, chat in enumerate(st.session_state.chats):
+    filtered_chats = [
+        (idx, chat)
+        for idx, chat in enumerate(st.session_state.chats)
+        if not filter_query
+        or filter_query in chat["title"].lower()
+        or any(filter_query in m.get("content", "").lower() for m in chat["messages"])
+    ]
+
+    if not filtered_chats:
+        st.caption("Nessuna chat corrisponde al filtro.")
+
+    for idx, chat in filtered_chats:
         is_current = chat["id"] == active_chat["id"]
         prefix = "▶ " if is_current else "▪ "
         c_sel, c_del = st.columns([5, 1])
@@ -524,13 +598,16 @@ with st.sidebar:
         "GEMINI API KEY",
         type="password",
         placeholder="AIzaSy...",
-        help="Chiave gratuita da aistudio.google.com; resta solo nella sessione browser.",
+        help="Chiave API personale da aistudio.google.com; resta solo nella sessione browser.",
     )
 
+    model_label = st.selectbox("LIVELLO AI", list(AI_MODELS.keys()))
+    active_model_id = AI_MODELS[model_label]
+
     use_web_search = st.checkbox(
-        "WEB SEARCH (LIVE)",
+        "WEB SEARCH IN CHAT",
         value=False,
-        help="Attiva la ricerca Google per info aggiornate (può dipendere dal piano/quota della chiave).",
+        help="Abilita la ricerca Google anche durante i normali messaggi della chat.",
     )
 
     preset_choice = st.selectbox("MODULO", list(PRESETS.keys()))
@@ -607,7 +684,7 @@ if clean_key != st.session_state.active_key:
 
 search_tag = " · WEB SEARCH ON" if use_web_search else ""
 status_html = (
-    f'<span class="cyber-badge online">● ONLINE // CHIAVE PERSONALE ATTIVA{search_tag}</span>'
+    f'<span class="cyber-badge online">● ONLINE // {active_model_id.upper()}{search_tag}</span>'
     if clean_key
     else '<span class="cyber-badge">▲ STANDBY // INSERISCI GEMINI API KEY</span>'
 )
@@ -616,7 +693,7 @@ st.markdown(
     f"""
     <div class="cyber-header">
         <div class="cyber-title">ALDO'S AI</div>
-        <div class="cyber-subtitle">CYBER TERMINAL // STEM & STUDY ENGINE + ZERO-COST CLIENT KEY</div>
+        <div class="cyber-subtitle">CYBER TERMINAL // WEB SEARCH LIVE + MULTI-TIER ENGINE</div>
         {status_html}
     </div>
     """,
@@ -626,6 +703,60 @@ st.markdown(
 tab_chat, tab_tracker = st.tabs(["NEURAL CHAT", "PRICE TRACKER"])
 
 with tab_chat:
+    st.markdown("**🌐 WEB SEARCH (LIVE)**")
+    ws_col1, ws_col2 = st.columns([5, 1])
+    web_query = ws_col1.text_input(
+        "Cerca sul web in tempo reale",
+        placeholder="Es. ultime notizie, risultati, quote o info aggiornate...",
+        label_visibility="collapsed",
+    ).strip()
+    run_web_btn = ws_col2.button("CERCA", use_container_width=True)
+
+    if run_web_btn:
+        if not clean_key:
+            st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
+        elif not web_query:
+            st.warning("Scrivi qualcosa da cercare sul web.")
+        else:
+            client = get_client(clean_key)
+            st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
+            try:
+                ans_text, src_list = execute_live_web_search(
+                    client, active_model_id, web_query, temperature
+                )
+                st.session_state.live_search_result = {
+                    "query": web_query,
+                    "answer": ans_text,
+                    "sources": src_list,
+                }
+            except Exception as e:
+                st.error(f"WEB SEARCH ERROR: {e}")
+
+    if st.session_state.live_search_result:
+        res_data = st.session_state.live_search_result
+        st.markdown('<div class="search-box">', unsafe_allow_html=True)
+        st.markdown(f"**Risultato Web Search:** *{res_data['query']}*")
+        st.markdown(res_data["answer"])
+        if res_data["sources"]:
+            st.markdown("**Fonti:** " + " · ".join(res_data["sources"][:5]))
+        b_send, b_clear = st.columns(2)
+        with b_send:
+            if st.button("INVIA RISULTATO IN CHAT", use_container_width=True):
+                combined = f"Ricerca web su **{res_data['query']}**:\n\n{res_data['answer']}"
+                if res_data["sources"]:
+                    combined += "\n\nFonti: " + " · ".join(res_data["sources"][:5])
+                update_chat_title_if_needed(active_chat, f"Web: {res_data['query']}")
+                active_chat["messages"].append({"role": "assistant", "content": combined})
+                st.session_state.live_search_result = None
+                st.rerun()
+        with b_clear:
+            if st.button("CHIUDI RICERCA", use_container_width=True):
+                st.session_state.live_search_result = None
+                st.rerun()
+        st.markdown("</div>", unsafe_allow_html=True)
+
+    st.divider()
+
     for msg in active_chat["messages"]:
         avatar = "🦾" if msg["role"] == "user" else "⚡"
         with st.chat_message(msg["role"], avatar=avatar):
@@ -650,7 +781,7 @@ with tab_chat:
             with st.chat_message("assistant", avatar="⚡"):
                 try:
                     reply = render_generation_output(
-                        client, contents, system_instruction, temperature, use_web_search
+                        client, active_model_id, contents, system_instruction, temperature, use_web_search
                     )
                     active_chat["messages"].append({"role": "assistant", "content": reply})
                     st.rerun()
@@ -673,6 +804,7 @@ with tab_chat:
                 triggered_quick_prompt,
                 [],
                 clean_key,
+                active_model_id,
                 memory_turns,
                 system_instruction,
                 temperature,
@@ -697,6 +829,7 @@ with tab_chat:
                     "Ascolta questo messaggio vocale e rispondi in italiano in modo chiaro e utile.",
                     audio_att,
                     clean_key,
+                    active_model_id,
                     memory_turns,
                     system_instruction,
                     temperature,
@@ -725,6 +858,7 @@ with tab_chat:
                 effective_prompt,
                 prepared_atts,
                 clean_key,
+                active_model_id,
                 memory_turns,
                 system_instruction,
                 temperature,
@@ -771,10 +905,17 @@ with tab_tracker:
                 st.session_state.price_items[key_id]["history"].append({"data": now_str, "prezzo": float(final_price)})
                 st.success(f"Registrato {key_id}: {final_price:.2f} € ({status_msg or 'manuale'}).")
 
-    if not st.session_state.price_items:
+    all_prod_names = list(st.session_state.price_items.keys())
+    visible_prod_names = [
+        p for p in all_prod_names if not filter_query or filter_query in p.lower()
+    ]
+
+    if not all_prod_names:
         st.info("Nessun prodotto monitorato.")
+    elif not visible_prod_names:
+        st.info("Nessun prodotto corrisponde al filtro nella sidebar.")
     else:
-        selected_prod = st.selectbox("Seleziona prodotto", list(st.session_state.price_items.keys()))
+        selected_prod = st.selectbox("Seleziona prodotto", visible_prod_names)
         item = st.session_state.price_items[selected_prod]
         hist = item["history"]
         latest_price = hist[-1]["prezzo"]
@@ -813,6 +954,7 @@ with tab_tracker:
                     try:
                         reply = render_generation_output(
                             client,
+                            active_model_id,
                             build_contents(active_chat["messages"], memory_turns),
                             system_instruction,
                             temperature,
@@ -827,12 +969,11 @@ with tab_tracker:
                 del st.session_state.price_items[selected_prod]
                 st.rerun()
 
-        if len(st.session_state.price_items) >= 2:
+        if len(all_prod_names) >= 2:
             st.divider()
-            prod_keys = list(st.session_state.price_items.keys())
             cmp1, cmp2 = st.columns(2)
-            p_a = cmp1.selectbox("Prodotto A", prod_keys, index=0, key="cmp_a")
-            p_b = cmp2.selectbox("Prodotto B", prod_keys, index=1, key="cmp_b")
+            p_a = cmp1.selectbox("Prodotto A", all_prod_names, index=0, key="cmp_a")
+            p_b = cmp2.selectbox("Prodotto B", all_prod_names, index=1, key="cmp_b")
             if st.button("CONFRONTA A vs B", use_container_width=True):
                 if not clean_key:
                     st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
@@ -853,6 +994,7 @@ with tab_tracker:
                     try:
                         reply = render_generation_output(
                             client,
+                            active_model_id,
                             build_contents(active_chat["messages"], memory_turns),
                             system_instruction,
                             temperature,
