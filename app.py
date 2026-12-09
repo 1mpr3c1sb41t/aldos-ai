@@ -4,11 +4,79 @@ import json
 import mimetypes
 import re
 from pathlib import Path
+from zoneinfo import ZoneInfo
 import streamlit as st
 from google import genai
 from google.genai import types
 
 BASE_DIR = Path(__file__).resolve().parent
+
+COUNTRY_TIMEZONES = {
+    "Italia": "Europe/Rome",
+    "Regno Unito": "Europe/London",
+    "Germania": "Europe/Berlin",
+    "Francia": "Europe/Paris",
+    "Spagna": "Europe/Madrid",
+    "Svizzera": "Europe/Zurich",
+    "Stati Uniti (New York)": "America/New_York",
+    "Stati Uniti (Los Angeles)": "America/Los_Angeles",
+    "Giappone": "Asia/Tokyo",
+    "Brasile": "America/Sao_Paulo",
+    "Altro / Custom": "Europe/Rome",
+}
+
+TIMEZONES = {
+    "Europe/Rome (Italia)": "Europe/Rome",
+    "UTC": "UTC",
+    "Europe/London": "Europe/London",
+    "Europe/Berlin": "Europe/Berlin",
+    "Europe/Paris": "Europe/Paris",
+    "Europe/Madrid": "Europe/Madrid",
+    "Europe/Zurich": "Europe/Zurich",
+    "America/New_York": "America/New_York",
+    "America/Los_Angeles": "America/Los_Angeles",
+    "America/Sao_Paulo": "America/Sao_Paulo",
+    "Asia/Tokyo": "Asia/Tokyo",
+}
+
+
+def _get_tz_name() -> str:
+    tz_choice = st.session_state.get("timezone_choice", "Europe/Rome (Italia)")
+    if tz_choice == "Custom":
+        custom = (st.session_state.get("custom_timezone") or "").strip()
+        return custom or "Europe/Rome"
+    return TIMEZONES.get(tz_choice, "Europe/Rome")
+
+
+def _now_in_tz(tz_name: str) -> datetime.datetime:
+    try:
+        return datetime.datetime.now(ZoneInfo(tz_name))
+    except Exception:
+        return datetime.datetime.now(ZoneInfo("Europe/Rome"))
+
+
+def _now_local() -> datetime.datetime:
+    return _now_in_tz(_get_tz_name())
+
+
+def _now_italian() -> datetime.datetime:
+    return _now_in_tz("Europe/Rome")
+
+
+def _format_italian_dt(dt: datetime.datetime | None = None) -> str:
+    target = dt if dt is not None else _now_italian()
+    return target.strftime("%d/%m/%Y %H:%M:%S")
+
+
+def _sync_timezone_with_country() -> None:
+    country = st.session_state.get("origin_country", "Italia")
+    mapped_tz = COUNTRY_TIMEZONES.get(country, "Europe/Rome")
+    for label, tz_id in TIMEZONES.items():
+        if tz_id == mapped_tz:
+            st.session_state.timezone_choice = label
+            return
+    st.session_state.timezone_choice = "Custom"
+    st.session_state.custom_timezone = mapped_tz
 
 
 def _load_avatar_source(candidates: list[str], fallback: str) -> str:
@@ -133,6 +201,7 @@ section[data-testid="stSidebar"] h3 {
     font-size: 0.72rem;
     padding: 0.2rem 0.6rem;
     margin-top: 0.55rem;
+    margin-right: 0.4rem;
     border: 1px solid var(--vice-gold);
     color: var(--vice-gold);
     background: rgba(255, 184, 0, 0.1);
@@ -487,7 +556,7 @@ TEXT_EXTS = (".txt", ".csv", ".json", ".md", ".py", ".log", ".xml", ".html")
 
 def make_chat(title: str = "New Session") -> dict:
     return {
-        "id": datetime.datetime.now().strftime("%Y%m%d%H%M%S%f"),
+        "id": _now_local().strftime("%Y%m%d%H%M%S%f"),
         "title": title,
         "messages": [],
     }
@@ -509,6 +578,15 @@ if "voice_counter" not in st.session_state:
 
 if "last_call_time" not in st.session_state:
     st.session_state.last_call_time = None
+
+if "origin_country" not in st.session_state:
+    st.session_state.origin_country = "Italia"
+
+if "timezone_choice" not in st.session_state:
+    st.session_state.timezone_choice = "Europe/Rome (Italia)"
+
+if "custom_timezone" not in st.session_state:
+    st.session_state.custom_timezone = "Europe/Rome"
 
 if "behavior_prompt" not in st.session_state:
     st.session_state.behavior_prompt = ""
@@ -590,6 +668,7 @@ def build_effective_system_instruction(base_instruction: str, language_choice: s
         "CORE COMPETENCE DOMAINS: Operate seamlessly across Competenze digitali e informatiche, "
         "Competenze linguistiche e comunicative, Competenze analitiche, scientifiche e di ricerca, "
         "and Competenze organizzative e progettuali.",
+        f"USER ORIGIN COUNTRY: {st.session_state.origin_country}. Active timezone: {_get_tz_name()}.",
     ]
 
     lang_rule = LANGUAGE_MODES.get(language_choice, "")
@@ -696,7 +775,10 @@ def format_chat_markdown(messages: list[dict], title: str) -> str:
 
 def export_backup_json() -> str:
     payload = {
-        "exported_at": datetime.datetime.now().isoformat(),
+        "exported_at": _now_local().isoformat(),
+        "origin_country": st.session_state.origin_country,
+        "timezone_choice": st.session_state.timezone_choice,
+        "custom_timezone": st.session_state.custom_timezone,
         "chats": st.session_state.chats,
         "price_items": st.session_state.price_items,
         "behavior_prompt": st.session_state.behavior_prompt,
@@ -757,7 +839,7 @@ def run_assistant_turn(
 
     client = get_client(clean_key)
     contents = build_contents(chat["messages"], memory_turns)
-    st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
+    st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
 
     with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
         try:
@@ -855,6 +937,31 @@ with st.sidebar:
     model_label = st.selectbox("AI TIER (FREE)", model_keys, index=0)
     active_model_id = AI_MODELS[model_label]
 
+    st.divider()
+    st.header("SETTINGS // COUNTRY & TIMEZONE")
+    st.caption(f"🇮🇹 Data & Ora Italia: `{_format_italian_dt()}`")
+
+    country_keys = list(COUNTRY_TIMEZONES.keys())
+    country_idx = country_keys.index(st.session_state.origin_country) if st.session_state.origin_country in country_keys else 0
+    selected_country = st.selectbox("PAESE DI PROVENIENZA", country_keys, index=country_idx)
+    if selected_country != st.session_state.origin_country:
+        st.session_state.origin_country = selected_country
+        if selected_country != "Altro / Custom":
+            _sync_timezone_with_country()
+
+    tz_options = list(TIMEZONES.keys()) + ["Custom"]
+    tz_idx = tz_options.index(st.session_state.timezone_choice) if st.session_state.timezone_choice in tz_options else 0
+    st.session_state.timezone_choice = st.selectbox("FUSO ORARIO (TIMEZONE)", tz_options, index=tz_idx)
+    if st.session_state.timezone_choice == "Custom":
+        st.session_state.custom_timezone = st.text_input(
+            "IANA Timezone personalizzato",
+            value=st.session_state.custom_timezone,
+            placeholder="e.g. Europe/Rome",
+        )
+    st.caption(f"Ora fuso selezionato (`{_get_tz_name()}`): `{_now_local().strftime('%d/%m/%Y %H:%M:%S')}`")
+
+    st.divider()
+    st.header("LANGUAGE & MODULE")
     lang_keys = list(LANGUAGE_MODES.keys())
     language_choice = st.selectbox("LANGUAGE (ALL WORLD LANGUAGES)", lang_keys, index=0)
     if language_choice == "Custom Language":
@@ -963,6 +1070,12 @@ with st.sidebar:
         if backup_file is not None and st.button("LOAD BACKUP", use_container_width=True):
             try:
                 loaded = json.loads(backup_file.getvalue().decode("utf-8"))
+                if isinstance(loaded.get("origin_country"), str):
+                    st.session_state.origin_country = loaded["origin_country"]
+                if isinstance(loaded.get("timezone_choice"), str):
+                    st.session_state.timezone_choice = loaded["timezone_choice"]
+                if isinstance(loaded.get("custom_timezone"), str):
+                    st.session_state.custom_timezone = loaded["custom_timezone"]
                 if isinstance(loaded.get("chats"), list) and loaded["chats"]:
                     st.session_state.chats = loaded["chats"]
                     st.session_state.active_chat_id = loaded["chats"][0]["id"]
@@ -1013,6 +1126,8 @@ st.markdown(
         <div class="vice-title">ALDO'S AI</div>
         <div class="vice-subtitle">LEONIDA NIGHT TERMINAL // ALL WORLD LANGUAGES // ZERO-COST CLIENT KEY</div>
         {status_html}
+        <span class="vice-badge">🇮🇹 ITALIA: {_format_italian_dt()}</span>
+        <span class="vice-badge">📍 {st.session_state.origin_country.upper()} // {_get_tz_name()}</span>
     </div>
     """,
     unsafe_allow_html=True,
@@ -1074,7 +1189,7 @@ with tab_chat:
             st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
         else:
             client = get_client(clean_key)
-            st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
+            st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
             raw_truth_prompt = (
                 "State the raw, unfiltered truth without sugarcoating or flattery about the latest topic/message/file "
                 "in the chat (reply in the language of the conversation or requested language). Cover directly: "
@@ -1099,7 +1214,7 @@ with tab_chat:
             st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
         else:
             client = get_client(clean_key)
-            st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
+            st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
             dossier_prompt = (
                 "Analyze the entire conversation and generate a concise operational DOSSIER in the conversation's "
                 "language (or requested language) with these 4 items:\n"
@@ -1125,7 +1240,7 @@ with tab_chat:
             st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
         else:
             client = get_client(clean_key)
-            st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
+            st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
             what_if_prompt = (
                 "Take the latest topic or decision in the chat and build a compact table in the conversation's "
                 "language (or requested language) with 3 scenario rows: **Best**, **Base**, **Worst / Risk**, "
@@ -1148,7 +1263,7 @@ with tab_chat:
             st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
         else:
             client = get_client(clean_key)
-            st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
+            st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
             skill_prompt = (
                 "Analyze the latest topic/message/file in the chat (replying in the conversation's language "
                 "or requested language) using these exact 4 competence headings:\n"
@@ -1233,7 +1348,7 @@ with tab_chat:
             active_chat["messages"].pop()
             client = get_client(clean_key)
             contents = build_contents(active_chat["messages"], memory_turns)
-            st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
+            st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
             with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
                 try:
                     reply = st.write_stream(
@@ -1359,7 +1474,7 @@ with tab_tracker:
             st.warning("Enter a current price greater than 0 €.")
         else:
             key_id = prod_name.strip()
-            now_str = datetime.datetime.now().strftime("%d/%m %H:%M")
+            now_str = _now_local().strftime("%d/%m %H:%M")
             detected_asin = extract_asin(prod_link_or_asin)
             keepa_link = build_keepa_url(detected_asin, keepa_domain[1])
 
@@ -1448,7 +1563,7 @@ with tab_tracker:
                     update_chat_title_if_needed(active_chat, f"Tracker: {selected_prod}")
                     active_chat["messages"].append({"role": "user", "content": advice_prompt})
                     client = get_client(clean_key)
-                    st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
+                    st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
                     try:
                         reply = "".join(
                             generate_stream(
@@ -1489,7 +1604,7 @@ with tab_tracker:
                     update_chat_title_if_needed(active_chat, f"VS: {p_a} / {p_b}")
                     active_chat["messages"].append({"role": "user", "content": cmp_prompt})
                     client = get_client(clean_key)
-                    st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
+                    st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
                     try:
                         reply = "".join(
                             generate_stream(
