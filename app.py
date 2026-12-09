@@ -104,6 +104,24 @@ section[data-testid="stSidebar"] h3 {
     background: rgba(0, 229, 255, 0.12);
 }
 
+.blackops-box {
+    background: rgba(19, 15, 38, 0.92);
+    border: 1px solid rgba(255, 184, 0, 0.45);
+    border-left: 4px solid var(--vice-gold);
+    border-radius: 4px;
+    padding: 0.9rem 1.1rem;
+    margin: 0.75rem 0 1rem 0;
+}
+
+.raw-truth-box {
+    background: rgba(28, 10, 26, 0.94);
+    border: 1px solid rgba(255, 42, 133, 0.6);
+    border-left: 4px solid var(--vice-pink);
+    border-radius: 4px;
+    padding: 0.9rem 1.1rem;
+    margin: 0.75rem 0 1rem 0;
+}
+
 div[data-testid="stChatMessage"] {
     background: rgba(19, 15, 38, 0.9);
     border: 1px solid rgba(0, 229, 255, 0.25);
@@ -306,6 +324,27 @@ if "behavior_prompt" not in st.session_state:
 if "response_style_prompt" not in st.session_state:
     st.session_state.response_style_prompt = ""
 
+if "anti_fuffa_mode" not in st.session_state:
+    st.session_state.anti_fuffa_mode = True
+
+if "devils_advocate_mode" not in st.session_state:
+    st.session_state.devils_advocate_mode = False
+
+if "dual_layer_mode" not in st.session_state:
+    st.session_state.dual_layer_mode = False
+
+if "raw_truth_mode" not in st.session_state:
+    st.session_state.raw_truth_mode = False
+
+if "session_dossier" not in st.session_state:
+    st.session_state.session_dossier = ""
+
+if "what_if_output" not in st.session_state:
+    st.session_state.what_if_output = ""
+
+if "raw_truth_output" not in st.session_state:
+    st.session_state.raw_truth_output = ""
+
 
 def get_active_chat() -> dict:
     for c in st.session_state.chats:
@@ -344,6 +383,47 @@ def build_keepa_url(asin: str, domain_id: int = 8) -> str:
 @st.cache_resource
 def get_client(key: str) -> genai.Client:
     return genai.Client(api_key=key)
+
+
+def build_effective_system_instruction(base_instruction: str) -> str:
+    parts: list[str] = []
+    if base_instruction.strip():
+        parts.append(base_instruction.strip())
+
+    if st.session_state.behavior_prompt.strip():
+        parts.append(f"Comportamento con l'utente: {st.session_state.behavior_prompt.strip()}")
+
+    if st.session_state.response_style_prompt.strip():
+        parts.append(f"Stile di risposta richiesto: {st.session_state.response_style_prompt.strip()}")
+
+    if st.session_state.anti_fuffa_mode:
+        parts.append(
+            "PROTOCOLLO ANTI-FUFFA: zero frasi di riempimento, zero preamboli inutili e zero scuse generiche. "
+            "Se manca un dato fondamentale per rispondere in modo affidabile, segnalalo in una riga "
+            "senza inventare cifre o fatti."
+        )
+
+    if st.session_state.raw_truth_mode:
+        parts.append(
+            "PROTOCOLLO CRUDA VERITÀ: di' solo la verità nuda e cruda, senza addolcire, senza complimenti "
+            "di facciata e senza giri di parole. Evidenzia subito cosa non torna, dove ci sono illusioni, "
+            "errori o rischi concreti e qual è la realtà dei fatti."
+        )
+
+    if st.session_state.devils_advocate_mode:
+        parts.append(
+            "PROTOCOLLO AVVOCATO DEL DIAVOLO: oltre alla risposta principale, aggiungi una breve sezione "
+            "'Contro-ipotesi & Punti critici' che mette alla prova assunzioni, rischi o casi limite."
+        )
+
+    if st.session_state.dual_layer_mode:
+        parts.append(
+            "PROTOCOLLO SALA MACCHINE (DOPPIO LIVELLO): struttura la risposta in due blocchi netti: "
+            "1) 'FLASH (3 RIGHE)' per l'essenziale immediato, 2) 'DETTAGLIO OPERATIVO' per analisi, "
+            "passaggi, esempi o codice."
+        )
+
+    return "\n".join(parts)
 
 
 def build_contents(messages: list[dict], limit: int) -> list[types.Content]:
@@ -412,6 +492,15 @@ def export_backup_json() -> str:
         "price_items": st.session_state.price_items,
         "behavior_prompt": st.session_state.behavior_prompt,
         "response_style_prompt": st.session_state.response_style_prompt,
+        "blackops": {
+            "anti_fuffa_mode": st.session_state.anti_fuffa_mode,
+            "raw_truth_mode": st.session_state.raw_truth_mode,
+            "devils_advocate_mode": st.session_state.devils_advocate_mode,
+            "dual_layer_mode": st.session_state.dual_layer_mode,
+            "session_dossier": st.session_state.session_dossier,
+            "what_if_output": st.session_state.what_if_output,
+            "raw_truth_output": st.session_state.raw_truth_output,
+        },
     }
     return json.dumps(payload, ensure_ascii=False, indent=2)
 
@@ -581,20 +670,30 @@ with st.sidebar:
         placeholder="Scrivi tu il tuo stile di risposta (es. punti brevi, tono diretto, schemi chiari, niente giri di parole...)",
     )
 
-    behavior_rule = (
-        f"Comportamento con l'utente: {st.session_state.behavior_prompt.strip()}"
-        if st.session_state.behavior_prompt.strip()
-        else ""
+    st.divider()
+    st.header("BLACK OPS // EXTRA AI")
+    st.session_state.anti_fuffa_mode = st.checkbox(
+        "ANTI-FUFFA (Zero riempitivi)",
+        value=st.session_state.anti_fuffa_mode,
+        help="Blocca frasi di contorno e vieta invenzioni quando manca un dato.",
     )
-    reply_style_rule = (
-        f"Stile di risposta richiesto: {st.session_state.response_style_prompt.strip()}"
-        if st.session_state.response_style_prompt.strip()
-        else ""
+    st.session_state.raw_truth_mode = st.checkbox(
+        "CRUDA VERITÀ (Senza sconti)",
+        value=st.session_state.raw_truth_mode,
+        help="Dice solo la verità nuda e cruda, senza addolcire o compiacere.",
+    )
+    st.session_state.devils_advocate_mode = st.checkbox(
+        "AVVOCATO DEL DIAVOLO (Stress-test)",
+        value=st.session_state.devils_advocate_mode,
+        help="Aggiunge sempre una sezione su rischi, falle logiche o casi limite.",
+    )
+    st.session_state.dual_layer_mode = st.checkbox(
+        "SALA MACCHINE (Flash + Dettaglio)",
+        value=st.session_state.dual_layer_mode,
+        help="Divide ogni risposta in sintesi rapida in 3 righe e approfondimento operativo.",
     )
 
-    system_instruction = "\n".join(
-        part for part in [base_instruction.strip(), behavior_rule, reply_style_rule] if part
-    )
+    system_instruction = build_effective_system_instruction(base_instruction)
 
     temperature = st.slider("CREATIVITÀ", min_value=0.0, max_value=1.5, value=0.3, step=0.1)
     memory_turns = st.slider("MEMORIA (TURNI)", min_value=2, max_value=12, value=6, step=2)
@@ -611,6 +710,9 @@ with st.sidebar:
     with col1:
         if st.button("WIPE", use_container_width=True):
             active_chat["messages"] = []
+            st.session_state.session_dossier = ""
+            st.session_state.what_if_output = ""
+            st.session_state.raw_truth_output = ""
             st.rerun()
     with col2:
         can_regen = (
@@ -649,6 +751,21 @@ with st.sidebar:
                     st.session_state.behavior_prompt = loaded["behavior_prompt"]
                 if isinstance(loaded.get("response_style_prompt"), str):
                     st.session_state.response_style_prompt = loaded["response_style_prompt"]
+                bo = loaded.get("blackops") if isinstance(loaded.get("blackops"), dict) else {}
+                if isinstance(bo.get("anti_fuffa_mode"), bool):
+                    st.session_state.anti_fuffa_mode = bo["anti_fuffa_mode"]
+                if isinstance(bo.get("raw_truth_mode"), bool):
+                    st.session_state.raw_truth_mode = bo["raw_truth_mode"]
+                if isinstance(bo.get("devils_advocate_mode"), bool):
+                    st.session_state.devils_advocate_mode = bo["devils_advocate_mode"]
+                if isinstance(bo.get("dual_layer_mode"), bool):
+                    st.session_state.dual_layer_mode = bo["dual_layer_mode"]
+                if isinstance(bo.get("session_dossier"), str):
+                    st.session_state.session_dossier = bo["session_dossier"]
+                if isinstance(bo.get("what_if_output"), str):
+                    st.session_state.what_if_output = bo["what_if_output"]
+                if isinstance(bo.get("raw_truth_output"), str):
+                    st.session_state.raw_truth_output = bo["raw_truth_output"]
                 st.success("Backup ripristinato.")
                 st.rerun()
             except Exception as e:
@@ -679,6 +796,152 @@ st.markdown(
 tab_chat, tab_tracker = st.tabs(["NEURAL CHAT", "PRICE TRACKER // KEEPA"])
 
 with tab_chat:
+    b_col1, b_col2, b_col3, b_col4 = st.columns(4)
+    with b_col1:
+        raw_truth_clicked = st.button(
+            "CRUDA VERITÀ",
+            disabled=not bool(active_chat["messages"]),
+            use_container_width=True,
+            help="Dice solo la verità nuda e cruda sull'ultimo argomento senza addolcire.",
+        )
+    with b_col2:
+        dossier_clicked = st.button(
+            "DOSSIER SESSIONE",
+            disabled=not bool(active_chat["messages"]),
+            use_container_width=True,
+            help="Estrae decisioni, numeri chiave, nodi aperti e prossimo passo dalla chat.",
+        )
+    with b_col3:
+        what_if_clicked = st.button(
+            "WHAT-IF LAB (3 SCENARI)",
+            disabled=not bool(active_chat["messages"]),
+            use_container_width=True,
+            help="Simula scenario ottimale, base e peggiore sull'ultimo argomento della chat.",
+        )
+    with b_col4:
+        clear_extra_clicked = st.button(
+            "PULISCI BOX EXTRA",
+            disabled=not bool(
+                st.session_state.session_dossier
+                or st.session_state.what_if_output
+                or st.session_state.raw_truth_output
+            ),
+            use_container_width=True,
+        )
+
+    if clear_extra_clicked:
+        st.session_state.session_dossier = ""
+        st.session_state.what_if_output = ""
+        st.session_state.raw_truth_output = ""
+        st.rerun()
+
+    if raw_truth_clicked:
+        if not clean_key:
+            st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
+        else:
+            client = get_client(clean_key)
+            st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
+            raw_truth_prompt = (
+                "Di' solo la cruda verità, senza filtri, senza sconti e senza compiacere, su ciò che è emerso "
+                "nell'ultimo argomento/messaggio/file della chat. Indica in modo secco: "
+                "1) Cosa è vero / reale senza illusioni, "
+                "2) Cosa non sta in piedi o è rischioso/sbagliato, "
+                "3) Cosa va fatto davvero."
+            )
+            try:
+                truth_contents = build_contents(active_chat["messages"], min(len(active_chat["messages"]), 8))
+                truth_contents.append(
+                    types.Content(role="user", parts=[types.Part.from_text(text=raw_truth_prompt)])
+                )
+                st.session_state.raw_truth_output = "".join(
+                    generate_stream(client, active_model_id, truth_contents, system_instruction, 0.25)
+                ) or "Nessuna risposta."
+                st.rerun()
+            except Exception as e:
+                st.error(f"Errore Cruda Verità: {e}")
+
+    if dossier_clicked:
+        if not clean_key:
+            st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
+        else:
+            client = get_client(clean_key)
+            st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
+            dossier_prompt = (
+                "Analizza tutta la conversazione corrente e genera un DOSSIER operativo in italiano con esattamente "
+                "queste 4 voci sintetiche:\n"
+                "- **Decisioni / Punti fermi:**\n"
+                "- **Numeri / Dati / Parametri chiave:**\n"
+                "- **Nodi aperti / Dubbi:**\n"
+                "- **Prossimo passo immediato:**"
+            )
+            try:
+                dossier_contents = build_contents(active_chat["messages"], len(active_chat["messages"]))
+                dossier_contents.append(
+                    types.Content(role="user", parts=[types.Part.from_text(text=dossier_prompt)])
+                )
+                st.session_state.session_dossier = "".join(
+                    generate_stream(client, active_model_id, dossier_contents, system_instruction, 0.2)
+                ) or "Nessun dato estraibile."
+                st.rerun()
+            except Exception as e:
+                st.error(f"Errore Dossier: {e}")
+
+    if what_if_clicked:
+        if not clean_key:
+            st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
+        else:
+            client = get_client(clean_key)
+            st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
+            what_if_prompt = (
+                "Prendi l'ultimo argomento o decisione della chat e costruisci una tabella sintetica in italiano "
+                "con 3 righe di scenario: **Ottimale**, **Base**, **Rischio / Peggiore**, indicando "
+                "per ciascuno *Innesco*, *Effetto* e *Contromossa pratica*."
+            )
+            try:
+                lab_contents = build_contents(active_chat["messages"], min(len(active_chat["messages"]), 8))
+                lab_contents.append(
+                    types.Content(role="user", parts=[types.Part.from_text(text=what_if_prompt)])
+                )
+                st.session_state.what_if_output = "".join(
+                    generate_stream(client, active_model_id, lab_contents, system_instruction, 0.4)
+                ) or "Nessuno scenario generato."
+                st.rerun()
+            except Exception as e:
+                st.error(f"Errore What-If Lab: {e}")
+
+    if st.session_state.raw_truth_output:
+        st.markdown(
+            f"""
+            <div class="raw-truth-box">
+                <div class="vice-subtitle" style="margin-top:0; color:#ff77b5;">CRUDA VERITÀ // SENZA FILTRI</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.markdown(st.session_state.raw_truth_output)
+
+    if st.session_state.session_dossier:
+        st.markdown(
+            f"""
+            <div class="blackops-box">
+                <div class="vice-subtitle" style="margin-top:0;">DOSSIER OPERATIVO // SESSIONE</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.markdown(st.session_state.session_dossier)
+
+    if st.session_state.what_if_output:
+        st.markdown(
+            f"""
+            <div class="blackops-box">
+                <div class="vice-subtitle" style="margin-top:0;">WHAT-IF LAB // 3 SCENARI</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.markdown(st.session_state.what_if_output)
+
     for msg in active_chat["messages"]:
         avatar = ASSISTANT_AVATAR if msg["role"] == "assistant" else "🦾"
         with st.chat_message(msg["role"], avatar=avatar):
