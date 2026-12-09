@@ -134,7 +134,7 @@ div[data-testid="stChatMessage"]:nth-of-type(even) {
 
 .stButton > button, .stDownloadButton > button {
     font-family: 'Orbitron', sans-serif !important;
-    font-size: 0.72rem !important;
+    font-size: 0.70rem !important;
     letter-spacing: 0.8px;
     text-transform: uppercase;
     color: var(--neon-cyan) !important;
@@ -192,10 +192,20 @@ PRESETS = {
     "Netrunner // Generale": "Rispondi in modo chiaro, pratico e sintetico in italiano.",
     "Cyber-Tutor // Spiegazioni": "Spiega ogni argomento in modo semplice, passo passo e con esempi concreti in italiano.",
     "Code-Hacker // Programmazione": "Sei un programmatore esperto. Fornisci codice pulito, commentato e spiegazioni essenziali in italiano.",
-    "Optic-Scanner // Analisi Immagini": "Analizza le immagini in modo accurato, ordinato e utile, segnalando dettagli rilevanti ed eventuali incertezze in italiano.",
+    "Optic-Scanner // Analisi Immagini e PDF": "Analizza immagini e documenti in modo accurato, ordinato e utile, segnalando dettagli rilevanti ed eventuali incertezze in italiano.",
     "Data-Synth // Riassunti": "Riassumi, riscrivi o migliora i testi mantenendo chiarezza, precisione e tono naturale in italiano.",
     "Custom // Personalizzato": "",
 }
+
+QUICK_ACTIONS = {
+    "⚡ Riassumi in 3 punti": "Riassumi in 3 punti elenco chiari e sintetici ciò di cui stavamo parlando o l'ultimo contenuto inviato.",
+    "🧠 Spiega semplice": "Spiega l'ultimo argomento o file in modo ultra semplice con un esempio pratico.",
+    "🐞 Trova bug / migliora": "Analizza l'ultimo codice o testo inviato, individua eventuali errori e proponi una versione migliorata.",
+    "🌐 Traduci EN ↔ IT": "Traduci l'ultimo messaggio o documento allegato (dall'inglese all'italiano, o dall'italiano all'inglese se già in italiano).",
+}
+
+IMAGE_MIMES = {"image/png", "image/jpeg", "image/webp"}
+TEXT_EXTS = (".txt", ".csv", ".json", ".md", ".py", ".log", ".xml", ".html")
 
 
 def make_chat(title: str = "Nuova Sessione") -> dict:
@@ -217,6 +227,9 @@ if "active_key" not in st.session_state:
 if "price_items" not in st.session_state:
     st.session_state.price_items = {}
 
+if "voice_counter" not in st.session_state:
+    st.session_state.voice_counter = 0
+
 
 def get_active_chat() -> dict:
     for c in st.session_state.chats:
@@ -229,7 +242,7 @@ def get_active_chat() -> dict:
 def update_chat_title_if_needed(chat: dict, prompt_text: str) -> None:
     if chat["title"].startswith("Sessione #") and prompt_text.strip():
         clean = " ".join(prompt_text.strip().split())
-        chat["title"] = (clean[:26] + "…") if len(clean) > 26 else clean
+        chat["title"] = (clean[:24] + "…") if len(clean) > 24 else clean
 
 
 @st.cache_resource
@@ -245,13 +258,20 @@ def build_contents(messages: list[dict], limit: int) -> list[types.Content]:
         parts: list[types.Part] = []
         if m.get("content"):
             parts.append(types.Part.from_text(text=m["content"]))
-        for img in m.get("images", []):
-            parts.append(
-                types.Part.from_bytes(
-                    data=img["bytes"],
-                    mime_type=img["mime_type"],
+        for att in m.get("attachments", []):
+            if att["kind"] == "text_doc":
+                parts.append(
+                    types.Part.from_text(
+                        text=f"\n--- FILE ALLEGATO: {att['name']} ---\n{att['text']}\n--- FINE FILE ---"
+                    )
                 )
-            )
+            else:
+                parts.append(
+                    types.Part.from_bytes(
+                        data=att["bytes"],
+                        mime_type=att["mime_type"],
+                    )
+                )
         if parts:
             contents.append(types.Content(role=role, parts=parts))
     return contents
@@ -281,15 +301,36 @@ def format_chat_markdown(messages: list[dict], title: str) -> str:
     for m in messages:
         autore = "USER" if m["role"] == "user" else "ALDO'S AI"
         lines.append(f"### [{autore}]")
-        if m.get("images"):
-            nomi = ", ".join(img.get("name", "immagine") for img in m["images"])
-            lines.append(f"*File allegati: {nomi}*")
+        if m.get("attachments"):
+            nomi = ", ".join(att.get("name", "file") for att in m["attachments"])
+            lines.append(f"*Allegati: {nomi}*")
         lines.append(m.get("content", "") + "\n")
     return "\n".join(lines)
 
 
+def prepare_uploaded_attachments(files: list) -> list[dict]:
+    prepared = []
+    for f in files:
+        name = f.name
+        mime = f.type or "application/octet-stream"
+        raw_bytes = f.getvalue()
+        if mime in IMAGE_MIMES:
+            prepared.append(
+                {"kind": "image", "name": name, "mime_type": mime, "bytes": raw_bytes}
+            )
+        elif mime == "application/pdf" or name.lower().endswith(".pdf"):
+            prepared.append(
+                {"kind": "pdf", "name": name, "mime_type": "application/pdf", "bytes": raw_bytes}
+            )
+        elif mime.startswith("text/") or name.lower().endswith(TEXT_EXTS):
+            decoded = raw_bytes.decode("utf-8", errors="replace")[:30000]
+            prepared.append(
+                {"kind": "text_doc", "name": name, "mime_type": "text/plain", "text": decoded}
+            )
+    return prepared
+
+
 def try_fetch_amazon_price(url: str) -> tuple[float | None, str]:
-    """Tenta una lettura leggera dell'URL; su server cloud spesso restituisce blocco anti-bot."""
     if not url.strip():
         return None, "Inserisci un URL prodotto."
     try:
@@ -311,9 +352,60 @@ def try_fetch_amazon_price(url: str) -> tuple[float | None, str]:
             val = float(raw.replace(",", "."))
             if 1.0 <= val <= 15000.0:
                 return val, "Prezzo rilevato automaticamente dalla pagina."
-        return None, "Pagina raggiunta ma prezzo non leggibile automaticamente (inseriscilo a mano qui sotto)."
+        return None, "Pagina raggiunta ma prezzo non leggibile automaticamente (inseriscilo a mano)."
     except Exception:
         return None, "Amazon ha bloccato il controllo automatico dal server: inserisci il prezzo rilevato a mano."
+
+
+def run_assistant_turn(
+    chat: dict,
+    user_text: str,
+    attachments: list[dict],
+    clean_key: str,
+    memory_turns: int,
+    system_instruction: str,
+    temperature: float,
+) -> None:
+    update_chat_title_if_needed(chat, user_text)
+    user_msg = {
+        "role": "user",
+        "content": user_text,
+        "attachments": attachments,
+    }
+    chat["messages"].append(user_msg)
+
+    with st.chat_message("user", avatar="🦾"):
+        for att in attachments:
+            if att["kind"] == "image":
+                st.image(att["bytes"], caption=att["name"], use_container_width=True)
+            elif att["kind"] == "audio":
+                st.audio(att["bytes"], format=att["mime_type"])
+            else:
+                st.caption(f"📎 Allegato: **{att['name']}**")
+        st.markdown(user_text)
+
+    client = get_client(clean_key)
+    contents = build_contents(chat["messages"], memory_turns)
+
+    with st.chat_message("assistant", avatar="⚡"):
+        try:
+            reply = st.write_stream(
+                generate_stream(client, contents, system_instruction, temperature)
+            )
+            if not reply:
+                reply = "Nessun segnale testuale ricevuto dal nodo."
+                st.markdown(reply)
+            chat["messages"].append({"role": "assistant", "content": reply})
+            st.rerun()
+        except Exception as e:
+            error_text = str(e)
+            if "429" in error_text or "RESOURCE_EXHAUSTED" in error_text:
+                st.error(
+                    "OVERLOAD [ERRORE 429]: limite temporaneo richieste raggiunto sulla chiave in uso. "
+                    "Attendi 60 secondi prima del prossimo invio."
+                )
+            else:
+                st.error(f"SYSTEM ERROR: {error_text}")
 
 
 active_chat = get_active_chat()
@@ -326,15 +418,34 @@ with st.sidebar:
         st.session_state.active_chat_id = new_c["id"]
         st.rerun()
 
-    for chat in st.session_state.chats:
+    for idx, chat in enumerate(st.session_state.chats):
         is_current = chat["id"] == active_chat["id"]
         prefix = "▶ " if is_current else "▪ "
-        if st.button(
-            f"{prefix}{chat['title']} ({len(chat['messages'])})",
-            key=f"chat_btn_{chat['id']}",
-            use_container_width=True,
-        ):
-            st.session_state.active_chat_id = chat["id"]
+        c_sel, c_del = st.columns([5, 1])
+        with c_sel:
+            if st.button(
+                f"{prefix}{chat['title']} ({len(chat['messages'])})",
+                key=f"chat_btn_{chat['id']}",
+                use_container_width=True,
+            ):
+                st.session_state.active_chat_id = chat["id"]
+                st.rerun()
+        with c_del:
+            if st.button(
+                "✕",
+                key=f"del_chat_{chat['id']}",
+                disabled=len(st.session_state.chats) <= 1,
+                help="Elimina questa chat",
+            ):
+                st.session_state.chats.pop(idx)
+                if is_current:
+                    st.session_state.active_chat_id = st.session_state.chats[0]["id"]
+                st.rerun()
+
+    with st.expander("✏️ Rinomina chat attiva"):
+        new_title = st.text_input("Nuovo nome sessione", value=active_chat["title"])
+        if st.button("SALVA NOME", use_container_width=True) and new_title.strip():
+            active_chat["title"] = new_title.strip()[:32]
             st.rerun()
 
     st.divider()
@@ -427,222 +538,29 @@ st.markdown(
     f"""
     <div class="cyber-header">
         <div class="cyber-title">ALDO'S AI</div>
-        <div class="cyber-subtitle">NEURAL INTERFACE v3.5 // MULTI-CHAT + OPTIC BAR + AMAZON TRACKER</div>
+        <div class="cyber-subtitle">NEURAL INTERFACE v3.5 // VOICE + PDF/FOTO + MULTI-CHAT + AMAZON TRACKER</div>
         {status_html}
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-tab_chat, tab_tracker = st.tabs(["💬 CHAT & FOTO", "🛒 AMAZON PRICE TRACKER"])
+tab_chat, tab_tracker = st.tabs(["💬 CHAT, FOTO, PDF & VOCE", "🛒 AMAZON PRICE TRACKER"])
 
 with tab_chat:
     for msg in active_chat["messages"]:
         avatar = "🦾" if msg["role"] == "user" else "⚡"
         with st.chat_message(msg["role"], avatar=avatar):
-            for img in msg.get("images", []):
-                st.image(img["bytes"], caption=img.get("name", "Immagine"), use_container_width=True)
+            for att in msg.get("attachments", []):
+                if att["kind"] == "image":
+                    st.image(att["bytes"], caption=att["name"], use_container_width=True)
+                elif att["kind"] == "audio":
+                    st.audio(att["bytes"], format=att["mime_type"])
+                else:
+                    st.caption(f"📎 Allegato: **{att['name']}**")
             if msg.get("content"):
                 st.markdown(msg["content"])
 
     if regenerate_clicked:
         if not clean_key:
-            st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
-        else:
-            active_chat["messages"].pop()
-            client = get_client(clean_key)
-            contents = build_contents(active_chat["messages"], memory_turns)
-            with st.chat_message("assistant", avatar="⚡"):
-                try:
-                    reply = st.write_stream(
-                        generate_stream(client, contents, system_instruction, temperature)
-                    )
-                    if not reply:
-                        reply = "Nessun segnale testuale ricevuto dal nodo."
-                        st.markdown(reply)
-                    active_chat["messages"].append({"role": "assistant", "content": reply})
-                    st.rerun()
-                except Exception as e:
-                    error_text = str(e)
-                    if "429" in error_text or "RESOURCE_EXHAUSTED" in error_text:
-                        st.error(
-                            "OVERLOAD [ERRORE 429]: limite temporaneo richieste raggiunto sulla chiave in uso. "
-                            "Attendi 60 secondi prima del prossimo invio."
-                        )
-                    else:
-                        st.error(f"SYSTEM ERROR: {error_text}")
-
-    submission = st.chat_input(
-        "Scrivi un messaggio o clicca l'icona foto qui a destra per allegare immagini...",
-        accept_file="multiple",
-        file_type=["png", "jpg", "jpeg", "webp"],
-    )
-
-    if submission is not None:
-        prompt_text = (submission.text or "").strip()
-        attached_files = list(submission.files or [])
-
-        if not clean_key:
-            st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
-        elif not prompt_text and not attached_files:
-            st.warning("Scrivi un messaggio oppure allega almeno un'immagine.")
-        else:
-            effective_prompt = prompt_text or "Analizza questa immagine in dettaglio in italiano."
-            update_chat_title_if_needed(active_chat, effective_prompt)
-
-            prepared_images = [
-                {
-                    "name": f.name,
-                    "mime_type": f.type or "image/png",
-                    "bytes": f.getvalue(),
-                }
-                for f in attached_files
-            ]
-
-            user_msg = {
-                "role": "user",
-                "content": effective_prompt,
-                "images": prepared_images,
-            }
-            active_chat["messages"].append(user_msg)
-
-            with st.chat_message("user", avatar="🦾"):
-                for img in prepared_images:
-                    st.image(img["bytes"], caption=img["name"], use_container_width=True)
-                st.markdown(effective_prompt)
-
-            client = get_client(clean_key)
-            contents = build_contents(active_chat["messages"], memory_turns)
-
-            with st.chat_message("assistant", avatar="⚡"):
-                try:
-                    reply = st.write_stream(
-                        generate_stream(client, contents, system_instruction, temperature)
-                    )
-                    if not reply:
-                        reply = "Nessun segnale testuale ricevuto dal nodo."
-                        st.markdown(reply)
-                    active_chat["messages"].append({"role": "assistant", "content": reply})
-                    st.rerun()
-                except Exception as e:
-                    error_text = str(e)
-                    if "429" in error_text or "RESOURCE_EXHAUSTED" in error_text:
-                        st.error(
-                            "OVERLOAD [ERRORE 429]: limite temporaneo richieste raggiunto sulla chiave in uso. "
-                            "Attendi 60 secondi prima del prossimo invio."
-                        )
-                    else:
-                        st.error(f"SYSTEM ERROR: {error_text}")
-
-with tab_tracker:
-    st.subheader("Amazon Price Tracker // Monitoraggio Prezzi & Soglia")
-    st.caption(
-        "Registra prodotti con prezzo target, prova la lettura automatica o registra rilevazioni manuali "
-        "per visualizzare l'andamento storico e chiedere un parere ad ALDO'S AI."
-    )
-
-    with st.form("add_tracker_form", clear_on_submit=True):
-        c1, c2, c3 = st.columns([2, 2, 1])
-        prod_name = c1.text_input("Nome prodotto", placeholder="Es. Cuffie Sony WH-1000XM5")
-        prod_url = c2.text_input("Link Amazon (opzionale)", placeholder="https://www.amazon.it/dp/...")
-        target_price = c3.number_input("Prezzo target (€)", min_value=0.5, max_value=20000.0, value=199.0, step=1.0)
-
-        manual_price = st.number_input(
-            "Prezzo attuale rilevato (€) — usa questo se Amazon blocca il server",
-            min_value=0.0,
-            max_value=20000.0,
-            value=0.0,
-            step=0.5,
-        )
-        auto_fetch = st.checkbox("Tenta lettura automatica dall'URL all'aggiunta", value=True)
-        submitted_track = st.form_submit_button("AGGIUNGI / REGISTRA PREZZO")
-
-    if submitted_track:
-        if not prod_name.strip():
-            st.warning("Inserisci almeno il nome del prodotto.")
-        else:
-            detected_price = None
-            status_msg = ""
-            if auto_fetch and prod_url.strip():
-                detected_price, status_msg = try_fetch_amazon_price(prod_url)
-
-            final_price = detected_price if detected_price is not None else (manual_price if manual_price > 0 else None)
-            if final_price is None:
-                st.warning("Inserisci un prezzo attuale > 0 € oppure disattiva/controlla l'URL.")
-            else:
-                key_id = prod_name.strip()
-                now_str = datetime.datetime.now().strftime("%d/%m %H:%M")
-                if key_id not in st.session_state.price_items:
-                    st.session_state.price_items[key_id] = {
-                        "url": prod_url.strip(),
-                        "target": float(target_price),
-                        "history": [],
-                    }
-                else:
-                    st.session_state.price_items[key_id]["target"] = float(target_price)
-                    if prod_url.strip():
-                        st.session_state.price_items[key_id]["url"] = prod_url.strip()
-
-                st.session_state.price_items[key_id]["history"].append(
-                    {"data": now_str, "prezzo": float(final_price)}
-                )
-                st.success(f"Registrato {key_id}: {final_price:.2f} € ({status_msg or 'rilevazione manuale'}).")
-
-    if not st.session_state.price_items:
-        st.info("Nessun prodotto ancora monitorato. Aggiungine uno dal modulo qui sopra.")
-    else:
-        selected_prod = st.selectbox("Prodotto monitorato", list(st.session_state.price_items.keys()))
-        item = st.session_state.price_items[selected_prod]
-        hist = item["history"]
-        latest_price = hist[-1]["prezzo"]
-        target = item["target"]
-        diff = latest_price - target
-
-        k1, k2, k3 = st.columns(3)
-        k1.metric("PREZZO ATTUALE", f"{latest_price:.2f} €")
-        k2.metric("PREZZO TARGET", f"{target:.2f} €")
-        k3.metric("SCOSTAMENTO", f"{diff:+.2f} €")
-
-        if latest_price <= target:
-            st.success(f"🎯 SOGLIA RAGGIUNTA! Il prezzo attuale ({latest_price:.2f} €) è entro il target di {target:.2f} €.")
-        else:
-            st.info(f"⏳ Sopra il target di {diff:.2f} € rispetto alla soglia desiderata.")
-
-        if item.get("url"):
-            st.markdown(f"**Link prodotto:** [{item['url']}]({item['url']})")
-
-        chart_data = {row["data"]: row["prezzo"] for row in hist}
-        st.line_chart(chart_data, height=220)
-
-        col_a, col_b = st.columns(2)
-        with col_a:
-            if st.button("CHIEDI CONSIGLIO AD ALDO'S AI", use_container_width=True):
-                if not clean_key:
-                    st.warning("Inserisci prima la tua Gemini API Key nella barra laterale.")
-                else:
-                    advice_prompt = (
-                        f"Analizza questo monitoraggio prezzo in italiano: prodotto '{selected_prod}', "
-                        f"prezzo attuale {latest_price:.2f} €, prezzo target {target:.2f} €, "
-                        f"storico rilevazioni: {hist}. Dammi un parere rapido su se conviene comprare o attendere."
-                    )
-                    update_chat_title_if_needed(active_chat, f"Tracker: {selected_prod}")
-                    active_chat["messages"].append({"role": "user", "content": advice_prompt})
-                    client = get_client(clean_key)
-                    try:
-                        chunks = list(
-                            generate_stream(
-                                client,
-                                build_contents(active_chat["messages"], memory_turns),
-                                system_instruction,
-                                temperature,
-                            )
-                        )
-                        reply = "".join(chunks) or "Nessuna risposta."
-                        active_chat["messages"].append({"role": "assistant", "content": reply})
-                        st.success("Analisi aggiunta nella scheda 'CHAT & FOTO'!")
-                    except Exception as e:
-                        st.error(f"Errore durante l'analisi: {e}")
-        with col_b:
-            if st.button("RIMUOVI PRODOTTO", use_container_width=True):
-                del st.session_state.price_items[selected_prod]
-                st.rerun()
+            st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra
