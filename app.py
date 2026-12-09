@@ -28,7 +28,7 @@ def _load_avatar_source(candidates: list[str], fallback: str) -> str:
     return fallback
 
 
-# SOPRA (utente) = uomo | SOTTO (assistente) = ragazza
+# TOP (user) = man | BOTTOM (assistant) = woman
 USER_AVATAR = _load_avatar_source(
     ["user-avatar.png", "user_avatar.png", "uomo.png", "man.png", "avatar-user.png"],
     "🕶️",
@@ -181,7 +181,7 @@ div[data-testid="stChatMessage"]:nth-of-type(even) {
     border-left: 4px solid var(--vice-pink);
 }
 
-/* Avatar uniforme per utente e assistente, escludendo immagini allegate (stImage) */
+/* Uniform avatar sizing for user & assistant without shrinking attached images (stImage) */
 div[data-testid="stChatMessage"] > div:first-child,
 div[data-testid="stChatMessage"] > div:first-child > div,
 div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"],
@@ -334,98 +334,105 @@ div[data-testid="stMetricValue"] {
 st.markdown(GTA6_CSS, unsafe_allow_html=True)
 
 AI_MODELS = {
-    "Free // Gemini 3.5 Flash-Lite (Leggero)": "gemini-3.5-flash-lite",
-    "Free // Gemini 3.8 Flash (Bilanciato)": "gemini-3.8-flash",
-    "Free // Gemini 4 Hydrogen (Veloce)": "gemini-4-hydrogen",
+    "Free // Gemini 3.5 Flash-Lite (Light)": "gemini-3.5-flash-lite",
+    "Free // Gemini 3.8 Flash (Balanced)": "gemini-3.8-flash",
+    "Free // Gemini 4 Hydrogen (Fast)": "gemini-4-hydrogen",
+}
+
+LANGUAGE_MODES = {
+    "Auto // Any Language in the World": "",
+    "English": "Always reply in fluent, natural English unless explicitly asked otherwise.",
+    "Italian": "Always reply in clear, natural Italian unless explicitly asked otherwise.",
+    "Spanish": "Always reply in clear, natural Spanish unless explicitly asked otherwise.",
+    "French": "Always reply in clear, natural French unless explicitly asked otherwise.",
+    "German": "Always reply in clear, natural German unless explicitly asked otherwise.",
+    "Portuguese": "Always reply in clear, natural Portuguese unless explicitly asked otherwise.",
+    "Japanese": "Always reply in clear, natural Japanese unless explicitly asked otherwise.",
+    "Korean": "Always reply in clear, natural Korean unless explicitly asked otherwise.",
+    "Arabic": "Always reply in clear, natural Arabic unless explicitly asked otherwise.",
+    "Russian": "Always reply in clear, natural Russian unless explicitly asked otherwise.",
+    "Chinese": "Always reply in clear, natural Chinese unless explicitly asked otherwise.",
+    "Custom Language": "CUSTOM",
 }
 
 PRESETS = {
-    "Netrunner // Generale": "Rispondi in modo chiaro, pratico e sintetico in italiano.",
-    "STEM-Tutor // Matematica & Fisica": (
-        "Sei un tutor rigoroso ed esperto di matematica e fisica in italiano. "
-        "Risolvi i problemi passo dopo passo mostrando sempre: 1) Dati e incognite con unità del SI, "
-        "2) Leggi/formule applicate in LaTeX ($...$ e $$...$$), 3) Calcoli intermedi chiari, "
-        "4) Risultato finale con unità di misura e controllo di coerenza/ordine di grandezza. "
-        "Se manca un dato o l'immagine è ambigua, indica chiaramente le ipotesi assunte."
+    "Netrunner // General": (
+        "You are a polyglot AI assistant fluent in all languages of the world. "
+        "Reply clearly, practically, and concisely in the user's language (or the language of the prompt/file)."
     ),
-    "Study-Coach // Tutte le Materie": (
-        "Sei un tutor scolastico completo per tutte le materie (matematica, fisica, italiano, storia, "
-        "filosofia, scienze, lingue, diritto ed economia) in italiano. Spiega in modo chiaro, ordinato "
-        "e adatto al livello richiesto, con schemi riassuntivi e domande chiave per ripassare."
+    "STEM-Tutor // Math & Physics": (
+        "You are a rigorous math and physics tutor fluent in all languages. "
+        "Solve problems step by step in the user's language showing: 1) Given & unknowns in SI units, "
+        "2) Laws/formulas in LaTeX ($...$ and $$...$$), 3) Clear intermediate steps, "
+        "4) Final result with units and sanity check. State assumptions clearly if data or images are ambiguous."
     ),
-    "Match-Analyst // Calcio & Quote": (
-        "Sei un analista calcistico pragmatico in italiano. Valuta forma, assenze, ritmo, "
-        "esito 1X2/doppia chance e mercati gol/over-under con chiarezza e senza garanzie assolute."
+    "Study-Coach // All Subjects": (
+        "You are a complete tutor across all subjects (math, physics, literature, history, philosophy, "
+        "science, languages, law, economics) fluent in all languages. Explain clearly in the user's language "
+        "with structured summaries and key review questions."
     ),
-    "Prompt-Forge // Generatore Prompt": (
-        "Trasforma l'idea dell'utente in un prompt strutturato, preciso e pronto all'uso in italiano, "
-        "specificando ruolo, contesto, vincoli e formato di output."
+    "Match-Analyst // Football & Odds": (
+        "You are a pragmatic football analyst fluent in all languages. Evaluate form, absences, tempo, "
+        "1X2 / double chance and goal/over-under markets clearly in the user's language without guarantees."
     ),
-    "Code-Hacker // Programmazione": (
-        "Sei un programmatore esperto. Fornisci codice pulito, commentato e spiegazioni essenziali in italiano."
+    "Prompt-Forge // Prompt Builder": (
+        "Turn the user's idea into a clear, structured, ready-to-use prompt in the user's language, "
+        "specifying role, context, constraints, and output format."
     ),
-    "Optic-Scanner // Foto & PDF": (
-        "Analizza immagini e documenti in modo ordinato e accurato in italiano, evidenziando dettagli chiave."
+    "Code-Hacker // Programming": (
+        "You are an expert programmer fluent in all languages. Provide clean, commented code and concise "
+        "explanations in the user's language."
+    ),
+    "Optic-Scanner // Photos & PDFs": (
+        "Analyze images and documents accurately and cleanly in the user's language, highlighting key details."
     ),
     "Custom // Personalizzato": "",
 }
 
 DEFAULT_QUICK_ACTIONS = {
-    "3 Punti": "Riassumi in 3 punti elenco chiari l'ultimo argomento o file inviato.",
-    "Semplice": "Spiega l'ultimo argomento in modo semplice con un esempio pratico.",
-    "Bug / Fix": "Analizza l'ultimo codice o testo inviato, trova eventuali problemi e miglioralo.",
-    "EN <-> IT": "Traduci l'ultimo messaggio o documento (dall'inglese all'italiano o viceversa).",
+    "3 Bullets": "Summarize the last topic or attached file into 3 clear bullet points in the same language.",
+    "Simple": "Explain the last topic simply with a practical example in the same language.",
+    "Bug / Fix": "Inspect the last code or text, find issues/bugs, and improve it in the same language.",
+    "Translate": "Translate the last message or document accurately (detect source language automatically).",
 }
 
 QUICK_ACTIONS_BY_PRESET = {
-    "Netrunner // Generale": DEFAULT_QUICK_ACTIONS,
-    "STEM-Tutor // Matematica & Fisica": {
-        "Passaggi & Formula": (
-            "Risolvi o spiega l'ultimo problema/argomento mostrando formule in LaTeX, "
-            "tutti i passaggi intermedi e il risultato finale verificato."
-        ),
-        "Esercizio Simile": (
-            "Crea un esercizio simile a quello appena trattato (di difficoltà equivalente) con soluzione "
-            "passo passo in fondo."
-        ),
-        "Schema / Mappa": (
-            "Crea uno schema riassuntivo chiaro e ordinato dei concetti e delle formule chiave "
-            "dell'ultimo argomento o file."
-        ),
-        "Controlla Errori": (
-            "Controlla l'ultimo svolgimento, testo o foto inviata: individua eventuali errori di calcolo, "
-            "concetto o unità di misura e mostra la correzione."
-        ),
+    "Netrunner // General": DEFAULT_QUICK_ACTIONS,
+    "STEM-Tutor // Math & Physics": {
+        "Steps & Formula": "Solve or explain the last problem/topic showing LaTeX formulas, intermediate steps, and verified final result.",
+        "Similar Problem": "Create a similar problem of equal difficulty with a step-by-step solution at the end.",
+        "Study Map": "Create a clean summary map of key concepts and formulas from the last topic or file.",
+        "Check Errors": "Check the last work, text, or photo for math, conceptual, or unit errors and show the fix.",
     },
-    "Study-Coach // Tutte le Materie": {
-        "Riassunto Chiave": "Fai un riassunto ordinato e chiaro dei punti essenziali dell'ultimo argomento o file.",
-        "Domande Orale": "Fammi 4 domande d'interrogazione/verifica sull'ultimo argomento, poi dammi i punti chiave delle risposte.",
-        "Schema / Mappa": "Crea uno schema riassuntivo con concetti, date/nomi/formule chiave e collegamenti.",
-        "Semplice": "Spiega l'ultimo argomento con parole semplici e un esempio concreto.",
+    "Study-Coach // All Subjects": {
+        "Key Summary": "Write a clear, structured summary of the key points from the last topic or file.",
+        "Quiz Questions": "Ask 4 review/exam questions on the last topic, then provide the key answer points.",
+        "Study Map": "Create a structured outline of key concepts, dates/names/formulas, and connections.",
+        "Simple": "Explain the last topic in plain terms with a concrete example.",
     },
-    "Match-Analyst // Calcio & Quote": {
-        "Lettura Match": "Analizza l'ultimo match o scenario indicato evidenziando forma, ritmo e fattori chiave.",
-        "Mercati Gol": "Valuta in modo ragionato i mercati gol (Over/Under, Gol/NoGol) e le possibili variabili.",
-        "Punti Chiave": "Elenca i 4 fattori principali che possono indirizzare l'esito dell'incontro.",
-        "Sintesi Flash": "Dammi una sintesi rapida e diretta in poche righe.",
+    "Match-Analyst // Football & Odds": {
+        "Match Read": "Analyze the last match or scenario highlighting form, tempo, and key factors.",
+        "Goal Markets": "Evaluate goal markets (Over/Under, BTTS) and key variables realistically.",
+        "Key Factors": "List the 4 main factors that could decide the match.",
+        "Flash Take": "Give a quick, direct summary in a few lines.",
     },
-    "Prompt-Forge // Generatore Prompt": {
-        "Prompt Pro": "Trasforma l'ultima richiesta in un prompt strutturato, chiaro e ad alta efficacia.",
-        "Variante Breve": "Crea una versione compatta e diretta del prompt.",
-        "Aggiungi Vincoli": "Arricchisci il prompt con vincoli, criteri di qualità e casi limite.",
-        "Formato JSON": "Riscrivi il prompt chiedendo un output strutturato in formato JSON.",
+    "Prompt-Forge // Prompt Builder": {
+        "Pro Prompt": "Turn the last request into a clear, structured, high-impact prompt.",
+        "Short Version": "Create a compact, direct version of the prompt.",
+        "Add Constraints": "Enrich the prompt with constraints, quality criteria, and edge cases.",
+        "JSON Format": "Rewrite the prompt requesting a structured JSON output.",
     },
-    "Code-Hacker // Programmazione": {
-        "Trova Bug": "Trova eventuali bug, errori logici o edge case nell'ultimo codice e mostrami la correzione.",
-        "Ottimizza": "Ottimizza l'ultimo codice per leggibilità, pulizia e prestazioni.",
-        "Commenta Codice": "Restituisci l'ultimo codice con commenti essenziali e chiari.",
-        "Test / Esempio": "Mostra un esempio pratico di utilizzo o casi di test per l'ultimo codice.",
+    "Code-Hacker // Programming": {
+        "Find Bugs": "Find bugs, logic errors, or edge cases in the last code and show the fix.",
+        "Optimize": "Optimize the last code for readability, cleanliness, and performance.",
+        "Add Comments": "Return the last code with clear, concise comments.",
+        "Usage / Tests": "Show a practical usage example or test cases for the last code.",
     },
-    "Optic-Scanner // Foto & PDF": {
-        "Estrai Dati": "Estrai e organizza in modo pulito i dati, testi o numeri principali dall'ultimo allegato.",
-        "Riassunto": "Riassumi in modo chiaro e sintetico l'ultimo documento o immagine inviata.",
-        "Punti Critici": "Segnala eventuali ambiguità, parti illeggibili o dettagli importanti nell'allegato.",
-        "Spiega Allegato": "Spiega in modo semplice e ordinato ciò che mostra l'ultimo allegato.",
+    "Optic-Scanner // Photos & PDFs": {
+        "Extract Data": "Extract and organize key data, text, or numbers cleanly from the last attachment.",
+        "Summary": "Summarize the last document or image clearly and concisely.",
+        "Red Flags": "Point out ambiguities, illegible parts, or critical details in the attachment.",
+        "Explain File": "Explain simply and clearly what the last attachment shows.",
     },
     "Custom // Personalizzato": DEFAULT_QUICK_ACTIONS,
 }
@@ -434,7 +441,7 @@ IMAGE_MIMES = {"image/png", "image/jpeg", "image/webp"}
 TEXT_EXTS = (".txt", ".csv", ".json", ".md", ".py", ".log", ".xml", ".html")
 
 
-def make_chat(title: str = "Nuova Sessione") -> dict:
+def make_chat(title: str = "New Session") -> dict:
     return {
         "id": datetime.datetime.now().strftime("%Y%m%d%H%M%S%f"),
         "title": title,
@@ -443,7 +450,7 @@ def make_chat(title: str = "Nuova Sessione") -> dict:
 
 
 if "chats" not in st.session_state or not st.session_state.chats:
-    first = make_chat("Sessione #01")
+    first = make_chat("Session #01")
     st.session_state.chats = [first]
     st.session_state.active_chat_id = first["id"]
 
@@ -464,6 +471,9 @@ if "behavior_prompt" not in st.session_state:
 
 if "response_style_prompt" not in st.session_state:
     st.session_state.response_style_prompt = ""
+
+if "custom_language_rule" not in st.session_state:
+    st.session_state.custom_language_rule = ""
 
 if "anti_fuffa_mode" not in st.session_state:
     st.session_state.anti_fuffa_mode = True
@@ -496,7 +506,7 @@ def get_active_chat() -> dict:
 
 
 def update_chat_title_if_needed(chat: dict, prompt_text: str) -> None:
-    if chat["title"].startswith("Sessione #") and prompt_text.strip():
+    if chat["title"].startswith("Session #") and prompt_text.strip():
         clean = " ".join(prompt_text.strip().split())
         chat["title"] = (clean[:24] + "…") if len(clean) > 24 else clean
 
@@ -526,42 +536,50 @@ def get_client(key: str) -> genai.Client:
     return genai.Client(api_key=key)
 
 
-def build_effective_system_instruction(base_instruction: str) -> str:
-    parts: list[str] = []
+def build_effective_system_instruction(base_instruction: str, language_choice: str) -> str:
+    parts: list[str] = [
+        "POLYGLOT ENGINE: You understand and can speak every language and script in the world. "
+        "By default, reply in the exact language of the user's message or attached content unless instructed otherwise."
+    ]
+
+    lang_rule = LANGUAGE_MODES.get(language_choice, "")
+    if lang_rule == "CUSTOM":
+        if st.session_state.custom_language_rule.strip():
+            parts.append(f"Language rule: {st.session_state.custom_language_rule.strip()}")
+    elif lang_rule:
+        parts.append(lang_rule)
+
     if base_instruction.strip():
         parts.append(base_instruction.strip())
 
     if st.session_state.behavior_prompt.strip():
-        parts.append(f"Comportamento con l'utente: {st.session_state.behavior_prompt.strip()}")
+        parts.append(f"User behavior preference: {st.session_state.behavior_prompt.strip()}")
 
     if st.session_state.response_style_prompt.strip():
-        parts.append(f"Stile di risposta richiesto: {st.session_state.response_style_prompt.strip()}")
+        parts.append(f"Requested response style: {st.session_state.response_style_prompt.strip()}")
 
     if st.session_state.anti_fuffa_mode:
         parts.append(
-            "PROTOCOLLO ANTI-FUFFA: zero frasi di riempimento, zero preamboli inutili e zero scuse generiche. "
-            "Se manca un dato fondamentale per rispondere in modo affidabile, segnalalo in una riga "
-            "senza inventare cifre o fatti."
+            "ANTI-FLUFF PROTOCOL: zero filler, zero empty intros, zero generic excuses. "
+            "If essential data is missing, state it in one line without fabricating facts or numbers."
         )
 
     if st.session_state.raw_truth_mode:
         parts.append(
-            "PROTOCOLLO CRUDA VERITÀ: di' solo la verità nuda e cruda, senza addolcire, senza complimenti "
-            "di facciata e senza giri di parole. Evidenzia subito cosa non torna, dove ci sono illusioni, "
-            "errori o rischi concreti e qual è la realtà dei fatti."
+            "RAW TRUTH PROTOCOL: tell the unfiltered, blunt truth without sugarcoating, flattery, or evasion. "
+            "Highlight immediately what does not hold up, illusions, errors, or real risks, and what to actually do."
         )
 
     if st.session_state.devils_advocate_mode:
         parts.append(
-            "PROTOCOLLO AVVOCATO DEL DIAVOLO: oltre alla risposta principale, aggiungi una breve sezione "
-            "'Contro-ipotesi & Punti critici' che mette alla prova assunzioni, rischi o casi limite."
+            "DEVIL'S ADVOCATE PROTOCOL: alongside the main answer, include a concise 'Counter-Points & Risks' "
+            "section challenging assumptions, risks, or edge cases."
         )
 
     if st.session_state.dual_layer_mode:
         parts.append(
-            "PROTOCOLLO SALA MACCHINE (DOPPIO LIVELLO): struttura la risposta in due blocchi netti: "
-            "1) 'FLASH (3 RIGHE)' per l'essenziale immediato, 2) 'DETTAGLIO OPERATIVO' per analisi, "
-            "passaggi, esempi o codice."
+            "ENGINE ROOM PROTOCOL (DUAL LAYER): structure the response into two clear blocks: "
+            "1) 'FLASH (3 LINES)' for immediate takeaway, 2) 'OPERATIONAL DETAIL' for analysis, steps, examples, or code."
         )
 
     return "\n".join(parts)
@@ -579,7 +597,7 @@ def build_contents(messages: list[dict], limit: int) -> list[types.Content]:
             if att["kind"] == "text_doc":
                 parts.append(
                     types.Part.from_text(
-                        text=f"\n--- FILE: {att['name']} ---\n{att['text']}\n--- FINE FILE ---"
+                        text=f"\n--- FILE: {att['name']} ---\n{att['text']}\n--- END FILE ---"
                     )
                 )
             else:
@@ -617,11 +635,11 @@ def generate_stream(
 def format_chat_markdown(messages: list[dict], title: str) -> str:
     lines = [f"# LOG // {title}\n"]
     for m in messages:
-        autore = "USER" if m["role"] == "user" else "ALDO'S AI"
-        lines.append(f"### [{autore}]")
+        author = "USER" if m["role"] == "user" else "ALDO'S AI"
+        lines.append(f"### [{author}]")
         if m.get("attachments"):
-            nomi = ", ".join(att.get("name", "file") for att in m["attachments"])
-            lines.append(f"*Allegati: {nomi}*")
+            names = ", ".join(att.get("name", "file") for att in m["attachments"])
+            lines.append(f"*Attachments: {names}*")
         lines.append(m.get("content", "") + "\n")
     return "\n".join(lines)
 
@@ -633,6 +651,7 @@ def export_backup_json() -> str:
         "price_items": st.session_state.price_items,
         "behavior_prompt": st.session_state.behavior_prompt,
         "response_style_prompt": st.session_state.response_style_prompt,
+        "custom_language_rule": st.session_state.custom_language_rule,
         "blackops": {
             "anti_fuffa_mode": st.session_state.anti_fuffa_mode,
             "raw_truth_mode": st.session_state.raw_truth_mode,
@@ -695,7 +714,7 @@ def run_assistant_turn(
                 generate_stream(client, model_id, contents, system_instruction, temperature)
             )
             if not reply:
-                reply = "Nessun segnale testuale ricevuto dal nodo."
+                reply = "No text signal received from the node."
                 st.markdown(reply)
             chat["messages"].append({"role": "assistant", "content": reply})
             st.rerun()
@@ -703,13 +722,13 @@ def run_assistant_turn(
             error_text = str(e)
             if "429" in error_text or "RESOURCE_EXHAUSTED" in error_text:
                 st.error(
-                    "LIMIT QUOTA [429]: troppe richieste in poco tempo sulla chiave in uso. "
-                    "Attendi circa 60 secondi e riprova."
+                    "QUOTA LIMIT [429]: too many requests in a short window on this API key. "
+                    "Wait about 60 seconds and try again."
                 )
             elif "403" in error_text or "404" in error_text or "PERMISSION_DENIED" in error_text:
                 st.error(
-                    f"MODELLO NON ABILITATO O CHIAVE SENZA ACCESSO: {error_text}\n\n"
-                    "Prova a selezionare un altro modello Free nella sidebar."
+                    f"MODEL NOT ENABLED OR ACCESS DENIED: {error_text}\n\n"
+                    "Try selecting another Free model in the sidebar."
                 )
             else:
                 st.error(f"SYSTEM ERROR: {error_text}")
@@ -720,13 +739,13 @@ active_chat = get_active_chat()
 with st.sidebar:
     st.header("CHAT HISTORY")
     filter_query = st.text_input(
-        "FILTRO SESSIONI / PRODOTTI",
-        placeholder="Filtra chat o prodotti...",
-        help="Filtra l'elenco delle chat salvate e dei prodotti nel Price Tracker.",
+        "FILTER SESSIONS / ITEMS",
+        placeholder="Filter chats or items...",
+        help="Filter saved chats and Price Tracker items.",
     ).strip().lower()
 
-    if st.button("+ NUOVA CHAT", use_container_width=True):
-        new_c = make_chat(f"Sessione #{len(st.session_state.chats) + 1:02d}")
+    if st.button("+ NEW CHAT", use_container_width=True):
+        new_c = make_chat(f"Session #{len(st.session_state.chats) + 1:02d}")
         st.session_state.chats.insert(0, new_c)
         st.session_state.active_chat_id = new_c["id"]
         st.rerun()
@@ -740,7 +759,7 @@ with st.sidebar:
     ]
 
     if not filtered_chats:
-        st.caption("Nessuna chat corrisponde al filtro.")
+        st.caption("No chats match the current filter.")
 
     for idx, chat in filtered_chats:
         is_current = chat["id"] == active_chat["id"]
@@ -759,16 +778,16 @@ with st.sidebar:
                 "✕",
                 key=f"del_chat_{chat['id']}",
                 disabled=len(st.session_state.chats) <= 1,
-                help="Elimina chat",
+                help="Delete chat",
             ):
                 st.session_state.chats.pop(idx)
                 if is_current:
                     st.session_state.active_chat_id = st.session_state.chats[0]["id"]
                 st.rerun()
 
-    with st.expander("Rinomina chat"):
-        new_title = st.text_input("Nome sessione", value=active_chat["title"])
-        if st.button("SALVA", use_container_width=True) and new_title.strip():
+    with st.expander("Rename chat"):
+        new_title = st.text_input("Session title", value=active_chat["title"])
+        if st.button("SAVE", use_container_width=True) and new_title.strip():
             active_chat["title"] = new_title.strip()[:32]
             st.rerun()
 
@@ -778,74 +797,83 @@ with st.sidebar:
         "GEMINI API KEY",
         type="password",
         placeholder="AIzaSy...",
-        help="Chiave gratuita da aistudio.google.com; resta solo nella sessione browser.",
+        help="Free key from aistudio.google.com; stays only in your browser session.",
     )
 
     model_keys = list(AI_MODELS.keys())
-    model_label = st.selectbox("LIVELLO AI (FREE)", model_keys, index=0)
+    model_label = st.selectbox("AI TIER (FREE)", model_keys, index=0)
     active_model_id = AI_MODELS[model_label]
 
+    lang_keys = list(LANGUAGE_MODES.keys())
+    language_choice = st.selectbox("LANGUAGE (ALL WORLD LANGUAGES)", lang_keys, index=0)
+    if language_choice == "Custom Language":
+        st.session_state.custom_language_rule = st.text_input(
+            "Custom language instruction",
+            value=st.session_state.custom_language_rule,
+            placeholder="e.g. Reply in Turkish / Swahili / Hindi / bilingual EN-IT...",
+        )
+
     preset_keys = list(PRESETS.keys())
-    preset_choice = st.selectbox("MODULO", preset_keys, index=0)
+    preset_choice = st.selectbox("MODULE", preset_keys, index=0)
 
     if preset_choice == "Custom // Personalizzato":
         base_instruction = st.text_area(
-            "Direttiva del modulo",
-            value="Rispondi in modo chiaro, pratico e sintetico in italiano.",
+            "Module directive",
+            value="Speak and reply in any language of the world matching the user's input.",
         )
     else:
         base_instruction = PRESETS[preset_choice]
 
     st.divider()
-    st.header("INTERAZIONE & STILE")
+    st.header("BEHAVIOR & STYLE")
 
     st.session_state.behavior_prompt = st.text_area(
-        "COME SI COMPORTA CON TE",
+        "HOW IT BEHAVES WITH YOU",
         value=st.session_state.behavior_prompt,
-        placeholder="Scrivi tu come deve comportarsi con te (es. vai subito al punto, fai una domanda solo se serve, proponi alternative...)",
+        placeholder="e.g. Get straight to the point, ask only when essential, suggest alternatives...",
     )
 
     st.session_state.response_style_prompt = st.text_area(
-        "COME TI RISPONDE",
+        "HOW IT REPLIES TO YOU",
         value=st.session_state.response_style_prompt,
-        placeholder="Scrivi tu il tuo stile di risposta (es. punti brevi, tono diretto, schemi chiari, niente giri di parole...)",
+        placeholder="e.g. Short bullet points, direct tone, clear breakdowns, zero fluff...",
     )
 
     st.divider()
     st.header("BLACK OPS // EXTRA AI")
     st.session_state.anti_fuffa_mode = st.checkbox(
-        "ANTI-FUFFA (Zero riempitivi)",
+        "ANTI-FUFFA (Zero filler)",
         value=st.session_state.anti_fuffa_mode,
-        help="Blocca frasi di contorno e vieta invenzioni quando manca un dato.",
+        help="Blocks filler phrases and forbids guessing when key data is missing.",
     )
     st.session_state.raw_truth_mode = st.checkbox(
-        "CRUDA VERITÀ (Senza sconti)",
+        "RAW TRUTH (No sugarcoating)",
         value=st.session_state.raw_truth_mode,
-        help="Dice solo la verità nuda e cruda, senza addolcire o compiacere.",
+        help="Gives the unfiltered truth without flattery or softening.",
     )
     st.session_state.devils_advocate_mode = st.checkbox(
-        "AVVOCATO DEL DIAVOLO (Stress-test)",
+        "DEVIL'S ADVOCATE (Stress-test)",
         value=st.session_state.devils_advocate_mode,
-        help="Aggiunge sempre una sezione su rischi, falle logiche o casi limite.",
+        help="Adds a section on risks, weak spots, or edge cases.",
     )
     st.session_state.dual_layer_mode = st.checkbox(
-        "SALA MACCHINE (Flash + Dettaglio)",
+        "ENGINE ROOM (Flash + Detail)",
         value=st.session_state.dual_layer_mode,
-        help="Divide ogni risposta in sintesi rapida in 3 righe e approfondimento operativo.",
+        help="Splits answers into a quick 3-line flash and operational detail.",
     )
 
-    system_instruction = build_effective_system_instruction(base_instruction)
+    system_instruction = build_effective_system_instruction(base_instruction, language_choice)
 
-    temperature = st.slider("CREATIVITÀ", min_value=0.0, max_value=1.5, value=0.3, step=0.1)
-    memory_turns = st.slider("MEMORIA (TURNI)", min_value=2, max_value=12, value=6, step=2)
+    temperature = st.slider("CREATIVITY", min_value=0.0, max_value=1.5, value=0.3, step=0.1)
+    memory_turns = st.slider("MEMORY (TURNS)", min_value=2, max_value=12, value=6, step=2)
 
     st.divider()
     total_chars = sum(len(m.get("content", "")) for m in active_chat["messages"])
     m1, m2 = st.columns(2)
-    m1.metric("MESSAGGI", len(active_chat["messages"]))
-    m2.metric("TOKEN ~", total_chars // 4)
+    m1.metric("MESSAGES", len(active_chat["messages"]))
+    m2.metric("TOKENS ~", total_chars // 4)
     if st.session_state.last_call_time:
-        st.caption(f"Ultimo invio: `{st.session_state.last_call_time}`")
+        st.caption(f"Last sent: `{st.session_state.last_call_time}`")
 
     col1, col2 = st.columns(2)
     with col1:
@@ -871,16 +899,16 @@ with st.sidebar:
         use_container_width=True,
     )
 
-    with st.expander("Backup & Ripristino JSON"):
+    with st.expander("Backup & Restore JSON"):
         st.download_button(
-            "SCARICA BACKUP (.JSON)",
+            "DOWNLOAD BACKUP (.JSON)",
             data=export_backup_json(),
             file_name="aldos_ai_backup.json",
             mime="application/json",
             use_container_width=True,
         )
-        backup_file = st.file_uploader("Ripristina file .json", type=["json"], key="backup_loader")
-        if backup_file is not None and st.button("CARICA BACKUP", use_container_width=True):
+        backup_file = st.file_uploader("Restore .json file", type=["json"], key="backup_loader")
+        if backup_file is not None and st.button("LOAD BACKUP", use_container_width=True):
             try:
                 loaded = json.loads(backup_file.getvalue().decode("utf-8"))
                 if isinstance(loaded.get("chats"), list) and loaded["chats"]:
@@ -892,6 +920,8 @@ with st.sidebar:
                     st.session_state.behavior_prompt = loaded["behavior_prompt"]
                 if isinstance(loaded.get("response_style_prompt"), str):
                     st.session_state.response_style_prompt = loaded["response_style_prompt"]
+                if isinstance(loaded.get("custom_language_rule"), str):
+                    st.session_state.custom_language_rule = loaded["custom_language_rule"]
                 bo = loaded.get("blackops") if isinstance(loaded.get("blackops"), dict) else {}
                 if isinstance(bo.get("anti_fuffa_mode"), bool):
                     st.session_state.anti_fuffa_mode = bo["anti_fuffa_mode"]
@@ -907,10 +937,10 @@ with st.sidebar:
                     st.session_state.what_if_output = bo["what_if_output"]
                 if isinstance(bo.get("raw_truth_output"), str):
                     st.session_state.raw_truth_output = bo["raw_truth_output"]
-                st.success("Backup ripristinato.")
+                st.success("Backup restored.")
                 st.rerun()
             except Exception as e:
-                st.error(f"Backup non valido: {e}")
+                st.error(f"Invalid backup: {e}")
 
 clean_key = api_key.strip()
 if clean_key != st.session_state.active_key:
@@ -918,16 +948,16 @@ if clean_key != st.session_state.active_key:
     st.session_state.active_key = clean_key
 
 status_html = (
-    f'<span class="vice-badge online">● VICE LINK ONLINE // {active_model_id.upper()}</span>'
+    f'<span class="vice-badge online">● VICE LINK ONLINE // {active_model_id.upper()} // {language_choice.upper()}</span>'
     if clean_key
-    else '<span class="vice-badge">▲ STANDBY // INSERISCI GEMINI API KEY</span>'
+    else f'<span class="vice-badge">▲ STANDBY // ENTER GEMINI API KEY // {language_choice.upper()}</span>'
 )
 
 st.markdown(
     f"""
     <div class="vice-header">
         <div class="vice-title">ALDO'S AI</div>
-        <div class="vice-subtitle">LEONIDA NIGHT TERMINAL // FREE TIER & ZERO-COST CLIENT KEY</div>
+        <div class="vice-subtitle">LEONIDA NIGHT TERMINAL // ALL WORLD LANGUAGES // ZERO-COST CLIENT KEY</div>
         {status_html}
     </div>
     """,
@@ -940,28 +970,28 @@ with tab_chat:
     b_col1, b_col2, b_col3, b_col4 = st.columns(4)
     with b_col1:
         raw_truth_clicked = st.button(
-            "CRUDA VERITÀ",
+            "RAW TRUTH",
             disabled=not bool(active_chat["messages"]),
             use_container_width=True,
-            help="Dice solo la verità nuda e cruda sull'ultimo argomento senza addolcire.",
+            help="Gives the unfiltered truth on the latest topic.",
         )
     with b_col2:
         dossier_clicked = st.button(
-            "DOSSIER SESSIONE",
+            "SESSION DOSSIER",
             disabled=not bool(active_chat["messages"]),
             use_container_width=True,
-            help="Estrae decisioni, numeri chiave, nodi aperti e prossimo passo dalla chat.",
+            help="Extracts decisions, key numbers, open issues, and next step.",
         )
     with b_col3:
         what_if_clicked = st.button(
-            "WHAT-IF LAB (3 SCENARI)",
+            "WHAT-IF LAB (3 SCENARIOS)",
             disabled=not bool(active_chat["messages"]),
             use_container_width=True,
-            help="Simula scenario ottimale, base e peggiore sull'ultimo argomento della chat.",
+            help="Simulates best, base, and worst scenarios for the latest topic.",
         )
     with b_col4:
         clear_extra_clicked = st.button(
-            "PULISCI BOX EXTRA",
+            "CLEAR EXTRA BOXES",
             disabled=not bool(
                 st.session_state.session_dossier
                 or st.session_state.what_if_output
@@ -978,16 +1008,16 @@ with tab_chat:
 
     if raw_truth_clicked:
         if not clean_key:
-            st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
+            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
         else:
             client = get_client(clean_key)
             st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
             raw_truth_prompt = (
-                "Di' solo la cruda verità, senza filtri, senza sconti e senza compiacere, su ciò che è emerso "
-                "nell'ultimo argomento/messaggio/file della chat. Indica in modo secco: "
-                "1) Cosa è vero / reale senza illusioni, "
-                "2) Cosa non sta in piedi o è rischioso/sbagliato, "
-                "3) Cosa va fatto davvero."
+                "State the raw, unfiltered truth without sugarcoating or flattery about the latest topic/message/file "
+                "in the chat (reply in the language of the conversation or requested language). Cover directly: "
+                "1) What is true/real without illusions, "
+                "2) What does not hold up or is risky/wrong, "
+                "3) What should actually be done."
             )
             try:
                 truth_contents = build_contents(active_chat["messages"], min(len(active_chat["messages"]), 8))
@@ -996,24 +1026,24 @@ with tab_chat:
                 )
                 st.session_state.raw_truth_output = "".join(
                     generate_stream(client, active_model_id, truth_contents, system_instruction, 0.25)
-                ) or "Nessuna risposta."
+                ) or "No response."
                 st.rerun()
             except Exception as e:
-                st.error(f"Errore Cruda Verità: {e}")
+                st.error(f"Raw Truth error: {e}")
 
     if dossier_clicked:
         if not clean_key:
-            st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
+            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
         else:
             client = get_client(clean_key)
             st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
             dossier_prompt = (
-                "Analizza tutta la conversazione corrente e genera un DOSSIER operativo in italiano con esattamente "
-                "queste 4 voci sintetiche:\n"
-                "- **Decisioni / Punti fermi:**\n"
-                "- **Numeri / Dati / Parametri chiave:**\n"
-                "- **Nodi aperti / Dubbi:**\n"
-                "- **Prossimo passo immediato:**"
+                "Analyze the entire conversation and generate a concise operational DOSSIER in the conversation's "
+                "language (or requested language) with these 4 items:\n"
+                "- **Decisions / Key points:**\n"
+                "- **Numbers / Data / Key parameters:**\n"
+                "- **Open questions / Risks:**\n"
+                "- **Immediate next step:**"
             )
             try:
                 dossier_contents = build_contents(active_chat["messages"], len(active_chat["messages"]))
@@ -1022,21 +1052,21 @@ with tab_chat:
                 )
                 st.session_state.session_dossier = "".join(
                     generate_stream(client, active_model_id, dossier_contents, system_instruction, 0.2)
-                ) or "Nessun dato estraibile."
+                ) or "No extractable data."
                 st.rerun()
             except Exception as e:
-                st.error(f"Errore Dossier: {e}")
+                st.error(f"Dossier error: {e}")
 
     if what_if_clicked:
         if not clean_key:
-            st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
+            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
         else:
             client = get_client(clean_key)
             st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
             what_if_prompt = (
-                "Prendi l'ultimo argomento o decisione della chat e costruisci una tabella sintetica in italiano "
-                "con 3 righe di scenario: **Ottimale**, **Base**, **Rischio / Peggiore**, indicando "
-                "per ciascuno *Innesco*, *Effetto* e *Contromossa pratica*."
+                "Take the latest topic or decision in the chat and build a compact table in the conversation's "
+                "language (or requested language) with 3 scenario rows: **Best**, **Base**, **Worst / Risk**, "
+                "showing *Trigger*, *Effect*, and *Practical Countermove*."
             )
             try:
                 lab_contents = build_contents(active_chat["messages"], min(len(active_chat["messages"]), 8))
@@ -1045,16 +1075,16 @@ with tab_chat:
                 )
                 st.session_state.what_if_output = "".join(
                     generate_stream(client, active_model_id, lab_contents, system_instruction, 0.4)
-                ) or "Nessuno scenario generato."
+                ) or "No scenario generated."
                 st.rerun()
             except Exception as e:
-                st.error(f"Errore What-If Lab: {e}")
+                st.error(f"What-If Lab error: {e}")
 
     if st.session_state.raw_truth_output:
         st.markdown(
             f"""
             <div class="raw-truth-box">
-                <div class="vice-subtitle" style="margin-top:0; color:#ff77b5;">CRUDA VERITÀ // SENZA FILTRI</div>
+                <div class="vice-subtitle" style="margin-top:0; color:#ff77b5;">RAW TRUTH // UNFILTERED</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1065,7 +1095,7 @@ with tab_chat:
         st.markdown(
             f"""
             <div class="blackops-box">
-                <div class="vice-subtitle" style="margin-top:0;">DOSSIER OPERATIVO // SESSIONE</div>
+                <div class="vice-subtitle" style="margin-top:0;">OPERATIONAL DOSSIER // SESSION</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1076,7 +1106,7 @@ with tab_chat:
         st.markdown(
             f"""
             <div class="blackops-box">
-                <div class="vice-subtitle" style="margin-top:0;">WHAT-IF LAB // 3 SCENARI</div>
+                <div class="vice-subtitle" style="margin-top:0;">WHAT-IF LAB // 3 SCENARIOS</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1098,7 +1128,7 @@ with tab_chat:
 
     if regenerate_clicked:
         if not clean_key:
-            st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
+            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
         else:
             active_chat["messages"].pop()
             client = get_client(clean_key)
@@ -1110,7 +1140,7 @@ with tab_chat:
                         generate_stream(client, active_model_id, contents, system_instruction, temperature)
                     )
                     if not reply:
-                        reply = "Nessun segnale testuale ricevuto dal nodo."
+                        reply = "No text signal received from the node."
                         st.markdown(reply)
                     active_chat["messages"].append({"role": "assistant", "content": reply})
                     st.rerun()
@@ -1132,7 +1162,7 @@ with tab_chat:
 
     if triggered_quick_prompt:
         if not clean_key:
-            st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
+            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
         else:
             run_assistant_turn(
                 active_chat,
@@ -1145,22 +1175,22 @@ with tab_chat:
                 temperature,
             )
 
-    with st.expander("Input Vocale"):
-        voice_data = st.audio_input("Registra messaggio vocale", key=f"voice_rec_{st.session_state.voice_counter}")
-        if voice_data is not None and st.button("INVIA VOCALE", use_container_width=True):
+    with st.expander("Voice Input"):
+        voice_data = st.audio_input("Record voice message", key=f"voice_rec_{st.session_state.voice_counter}")
+        if voice_data is not None and st.button("SEND VOICE", use_container_width=True):
             if not clean_key:
-                st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
+                st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
             else:
                 audio_att = [{
                     "kind": "audio",
-                    "name": "messaggio_vocale.wav",
+                    "name": "voice_message.wav",
                     "mime_type": voice_data.type or "audio/wav",
                     "bytes": voice_data.getvalue(),
                 }]
                 st.session_state.voice_counter += 1
                 run_assistant_turn(
                     active_chat,
-                    "Ascolta questo messaggio vocale e rispondi in italiano in modo chiaro e utile.",
+                    "Listen to this voice message and reply clearly in the same language (or requested language).",
                     audio_att,
                     clean_key,
                     active_model_id,
@@ -1170,7 +1200,7 @@ with tab_chat:
                 )
 
     submission = st.chat_input(
-        "Scrivi un messaggio, un problema, una domanda o allega foto, PDF o file...",
+        "Type in any language, ask a question, or attach photos, PDFs, or files...",
         accept_file="multiple",
         file_type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "json", "md", "py"],
     )
@@ -1180,12 +1210,12 @@ with tab_chat:
         attached_files = list(submission.files or [])
 
         if not clean_key:
-            st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
+            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
         elif not prompt_text and not attached_files:
-            st.warning("Scrivi un messaggio oppure allega almeno un file.")
+            st.warning("Write a message or attach at least one file.")
         else:
             prepared_atts = prepare_uploaded_attachments(attached_files)
-            effective_prompt = prompt_text or "Analizza e risolvi in dettaglio ciò che è presente nei file allegati."
+            effective_prompt = prompt_text or "Analyze and answer in detail what is inside the attached files."
             run_assistant_turn(
                 active_chat,
                 effective_prompt,
@@ -1200,33 +1230,33 @@ with tab_chat:
 with tab_tracker:
     st.subheader("Price Tracker // ASIN & Keepa Hub")
     st.caption(
-        "Inserisci nome, prezzo attuale, target e (opzionale) link/ASIN Amazon per generare il link Keepa "
-        "e monitorare lo storico."
+        "Enter product name, current price, target, and optional Amazon link/ASIN to build a Keepa link "
+        "and track price history."
     )
 
     with st.form("add_tracker_form", clear_on_submit=True):
         c1, c2, c3 = st.columns([2, 2, 1])
-        prod_name = c1.text_input("Prodotto", placeholder="Es. SSD NVMe 1TB")
+        prod_name = c1.text_input("Product", placeholder="e.g. NVMe SSD 1TB")
         prod_link_or_asin = c2.text_input(
-            "Link Amazon o ASIN (opzionale)",
-            placeholder="https://www.amazon.it/dp/B0... oppure B0...",
+            "Amazon URL or ASIN (optional)",
+            placeholder="https://www.amazon.it/dp/B0... or B0...",
         )
         target_price = c3.number_input("Target (€)", min_value=0.5, max_value=20000.0, value=99.0, step=1.0)
 
         t_col1, t_col2 = st.columns([2, 1])
-        current_price = t_col1.number_input("Prezzo attuale (€)", min_value=0.0, max_value=20000.0, value=0.0, step=0.5)
+        current_price = t_col1.number_input("Current price (€)", min_value=0.0, max_value=20000.0, value=0.0, step=0.5)
         keepa_domain = t_col2.selectbox(
-            "Store Keepa",
+            "Keepa Store",
             options=[("Amazon.it (8)", 8), ("Amazon.com (1)", 1), ("Amazon.de (3)", 3)],
             format_func=lambda x: x[0],
         )
-        submitted_track = st.form_submit_button("SALVA / AGGIORNA PREZZO")
+        submitted_track = st.form_submit_button("SAVE / UPDATE PRICE")
 
     if submitted_track:
         if not prod_name.strip():
-            st.warning("Inserisci il nome del prodotto.")
+            st.warning("Enter a product name.")
         elif current_price <= 0:
-            st.warning("Inserisci un prezzo attuale maggiore di 0 €.")
+            st.warning("Enter a current price greater than 0 €.")
         else:
             key_id = prod_name.strip()
             now_str = datetime.datetime.now().strftime("%d/%m %H:%M")
@@ -1250,10 +1280,10 @@ with tab_tracker:
                     st.session_state.price_items[key_id]["keepa_url"] = keepa_link
 
             st.session_state.price_items[key_id]["history"].append({"data": now_str, "prezzo": float(current_price)})
-            st.success(f"Registrato {key_id}: {current_price:.2f} €.")
+            st.success(f"Saved {key_id}: {current_price:.2f} €.")
 
     all_prod_names = list(st.session_state.price_items.keys())
-    only_hit_target = st.checkbox("Solo target raggiunti", value=False)
+    only_hit_target = st.checkbox("Target reached only", value=False)
 
     visible_prod_names = []
     for p in all_prod_names:
@@ -1266,11 +1296,11 @@ with tab_tracker:
         visible_prod_names.append(p)
 
     if not all_prod_names:
-        st.info("Nessun prodotto monitorato.")
+        st.info("No tracked products yet.")
     elif not visible_prod_names:
-        st.info("Nessun prodotto corrisponde ai filtri attivi.")
+        st.info("No products match the active filters.")
     else:
-        selected_prod = st.selectbox("Seleziona prodotto", visible_prod_names)
+        selected_prod = st.selectbox("Select product", visible_prod_names)
         item = st.session_state.price_items[selected_prod]
         hist = item["history"]
         prices = [row["prezzo"] for row in hist]
@@ -1283,37 +1313,37 @@ with tab_tracker:
         pct_vs_avg = ((latest_price - avg_price) / avg_price * 100) if avg_price > 0 else 0.0
 
         k1, k2, k3, k4 = st.columns(4)
-        k1.metric("ATTUALE", f"{latest_price:.2f} €")
+        k1.metric("CURRENT", f"{latest_price:.2f} €")
         k2.metric("TARGET", f"{target:.2f} €", delta=f"{diff_target:+.2f} €")
         k3.metric("MIN / MAX", f"{min_price:.0f} / {max_price:.0f} €")
-        k4.metric("VS MEDIA", f"{pct_vs_avg:+.1f}%")
+        k4.metric("VS AVG", f"{pct_vs_avg:+.1f}%")
 
         if latest_price <= target:
-            st.success(f"Target raggiunto ({latest_price:.2f} € <= {target:.2f} €).")
+            st.success(f"Target hit ({latest_price:.2f} € <= {target:.2f} €).")
         else:
-            st.info(f"Sopra il target di {diff_target:.2f} € (media registrata: {avg_price:.2f} €).")
+            st.info(f"Above target by {diff_target:.2f} € (recorded average: {avg_price:.2f} €).")
 
         info_cols = st.columns(2)
         if item.get("asin"):
             info_cols[0].markdown(f"**ASIN:** `{item['asin']}`")
         if item.get("keepa_url"):
-            info_cols[1].markdown(f"**Keepa:** [Apri grafico Keepa]({item['keepa_url']})")
+            info_cols[1].markdown(f"**Keepa:** [Open Keepa chart]({item['keepa_url']})")
         elif item.get("url"):
-            info_cols[0].markdown(f"**Link/Rif:** `{item['url']}`")
+            info_cols[0].markdown(f"**Link/Ref:** `{item['url']}`")
 
         st.line_chart({row["data"]: row["prezzo"] for row in hist}, height=215)
 
         col_a, col_b = st.columns(2)
         with col_a:
-            if st.button("ANALIZZA CON AI", use_container_width=True):
+            if st.button("ANALYZE WITH AI", use_container_width=True):
                 if not clean_key:
-                    st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
+                    st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
                 else:
                     advice_prompt = (
-                        f"Analizza in italiano il prodotto '{selected_prod}' (ASIN: {item.get('asin') or 'n/d'}): "
-                        f"prezzo attuale {latest_price:.2f} €, target {target:.2f} €, "
-                        f"min {min_price:.2f} €, max {max_price:.2f} €, media {avg_price:.2f} €, "
-                        f"storico {hist}. Conviene comprare ora o aspettare?"
+                        f"Analyze product '{selected_prod}' (ASIN: {item.get('asin') or 'n/a'}): "
+                        f"current price {latest_price:.2f} €, target {target:.2f} €, "
+                        f"min {min_price:.2f} €, max {max_price:.2f} €, avg {avg_price:.2f} €, "
+                        f"history {hist}. Is it worth buying now or waiting?"
                     )
                     update_chat_title_if_needed(active_chat, f"Tracker: {selected_prod}")
                     active_chat["messages"].append({"role": "user", "content": advice_prompt})
@@ -1328,33 +1358,33 @@ with tab_tracker:
                                 system_instruction,
                                 temperature,
                             )
-                        ) or "Nessuna risposta."
+                        ) or "No response."
                         active_chat["messages"].append({"role": "assistant", "content": reply})
-                        st.success("Analisi aggiunta nella scheda NEURAL CHAT.")
+                        st.success("Analysis added to NEURAL CHAT.")
                     except Exception as e:
-                        st.error(f"Errore: {e}")
+                        st.error(f"Error: {e}")
         with col_b:
-            if st.button("RIMUOVI", use_container_width=True):
+            if st.button("REMOVE", use_container_width=True):
                 del st.session_state.price_items[selected_prod]
                 st.rerun()
 
         if len(all_prod_names) >= 2:
             st.divider()
             cmp1, cmp2 = st.columns(2)
-            p_a = cmp1.selectbox("Prodotto A", all_prod_names, index=0, key="cmp_a")
-            p_b = cmp2.selectbox("Prodotto B", all_prod_names, index=1, key="cmp_b")
-            if st.button("CONFRONTA A vs B", use_container_width=True):
+            p_a = cmp1.selectbox("Product A", all_prod_names, index=0, key="cmp_a")
+            p_b = cmp2.selectbox("Product B", all_prod_names, index=1, key="cmp_b")
+            if st.button("COMPARE A vs B", use_container_width=True):
                 if not clean_key:
-                    st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
+                    st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
                 elif p_a == p_b:
-                    st.warning("Seleziona due prodotti diversi.")
+                    st.warning("Select two different products.")
                 else:
                     info_a = st.session_state.price_items[p_a]
                     info_b = st.session_state.price_items[p_b]
                     cmp_prompt = (
-                        f"Confronta in italiano con una tabella sintetica (pro, contro, qualità/prezzo):\n"
-                        f"- {p_a}: attuale {info_a['history'][-1]['prezzo']:.2f} €, target {info_a['target']:.2f} €\n"
-                        f"- {p_b}: attuale {info_b['history'][-1]['prezzo']:.2f} €, target {info_b['target']:.2f} €"
+                        f"Compare with a concise table (pros, cons, value for money):\n"
+                        f"- {p_a}: current {info_a['history'][-1]['prezzo']:.2f} €, target {info_a['target']:.2f} €\n"
+                        f"- {p_b}: current {info_b['history'][-1]['prezzo']:.2f} €, target {info_b['target']:.2f} €"
                     )
                     update_chat_title_if_needed(active_chat, f"VS: {p_a} / {p_b}")
                     active_chat["messages"].append({"role": "user", "content": cmp_prompt})
@@ -1369,8 +1399,8 @@ with tab_tracker:
                                 system_instruction,
                                 temperature,
                             )
-                        ) or "Nessuna risposta."
+                        ) or "No response."
                         active_chat["messages"].append({"role": "assistant", "content": reply})
-                        st.success("Confronto aggiunto nella scheda NEURAL CHAT.")
+                        st.success("Comparison added to NEURAL CHAT.")
                     except Exception as e:
-                        st.error(f"Errore: {e}")
+                        st.error(f"Error: {e}")
