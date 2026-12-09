@@ -1,19 +1,24 @@
 import datetime
 import json
 import re
+from pathlib import Path
 import streamlit as st
 from google import genai
 from google.genai import types
 
+LOGO_PATH = Path(__file__).resolve().parent / "gta-vi.png"
+ASSISTANT_AVATAR = str(LOGO_PATH) if LOGO_PATH.exists() else "⚡"
+PAGE_ICON = ASSISTANT_AVATAR
+
 st.set_page_config(
     page_title="ALDO'S AI // VICE TERMINAL",
-    page_icon="⚡",
+    page_icon=PAGE_ICON,
     layout="wide",
 )
 
 GTA6_CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Space+Grotesk:wght@400;600;700&family=Share+Tech+Mono&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@400;600;700&family=Share+Tech+Mono&display=swap');
 
 :root {
     --vice-night: #090714;
@@ -42,9 +47,9 @@ section[data-testid="stSidebar"] {
 section[data-testid="stSidebar"] h1,
 section[data-testid="stSidebar"] h2,
 section[data-testid="stSidebar"] h3 {
-    font-family: 'Syne', sans-serif;
+    font-family: 'Anton', sans-serif;
     color: var(--vice-cyan) !important;
-    letter-spacing: 1.5px;
+    letter-spacing: 1.8px;
     text-transform: uppercase;
 }
 
@@ -59,11 +64,13 @@ section[data-testid="stSidebar"] h3 {
 }
 
 .vice-title {
-    font-family: 'Syne', sans-serif;
-    font-size: 2.05rem;
-    font-weight: 800;
+    font-family: 'Anton', sans-serif;
+    font-size: 2.35rem;
+    font-weight: 400;
     letter-spacing: 2.5px;
+    line-height: 1.05;
     margin: 0;
+    text-transform: uppercase;
     background: linear-gradient(90deg, #ffffff 0%, #ff77b5 48%, #00e5ff 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -73,7 +80,7 @@ section[data-testid="stSidebar"] h3 {
     font-family: 'Share Tech Mono', monospace;
     font-size: 0.78rem;
     color: var(--vice-gold);
-    margin-top: 0.25rem;
+    margin-top: 0.3rem;
     letter-spacing: 1.2px;
     text-transform: uppercase;
 }
@@ -112,10 +119,9 @@ div[data-testid="stChatMessage"]:nth-of-type(even) {
 }
 
 .stButton > button, .stDownloadButton > button {
-    font-family: 'Syne', sans-serif !important;
-    font-size: 0.72rem !important;
-    font-weight: 700 !important;
-    letter-spacing: 0.8px;
+    font-family: 'Anton', sans-serif !important;
+    font-size: 0.82rem !important;
+    letter-spacing: 1px;
     text-transform: uppercase;
     color: #ffffff !important;
     background: rgba(255, 42, 133, 0.16) !important;
@@ -158,9 +164,10 @@ div[data-testid="stMetric"] {
 }
 
 div[data-testid="stMetricValue"] {
-    font-family: 'Syne', sans-serif !important;
+    font-family: 'Anton', sans-serif !important;
     color: var(--vice-gold) !important;
-    font-size: 1.15rem !important;
+    font-size: 1.3rem !important;
+    letter-spacing: 0.8px;
 }
 </style>
 """
@@ -168,12 +175,13 @@ div[data-testid="stMetricValue"] {
 st.markdown(GTA6_CSS, unsafe_allow_html=True)
 
 AI_MODELS = {
-    "Free // Gemini 4 Hydrogen (Veloce)": "gemini-4-hydrogen",
-    "Free // Gemini 3.8 Flash (Bilanciato)": "gemini-3.8-flash",
     "Free // Gemini 3.5 Flash-Lite (Leggero)": "gemini-3.5-flash-lite",
+    "Free // Gemini 3.8 Flash (Bilanciato)": "gemini-3.8-flash",
+    "Free // Gemini 4 Hydrogen (Veloce)": "gemini-4-hydrogen",
 }
 
 PRESETS = {
+    "Netrunner // Generale": "Rispondi in modo chiaro, pratico e sintetico in italiano.",
     "STEM-Tutor // Matematica & Fisica": (
         "Sei un tutor rigoroso ed esperto di matematica e fisica in italiano. "
         "Risolvi i problemi passo dopo passo mostrando sempre: 1) Dati e incognite con unità del SI, "
@@ -186,7 +194,6 @@ PRESETS = {
         "filosofia, scienze, lingue, diritto ed economia) in italiano. Spiega in modo chiaro, ordinato "
         "e adatto al livello richiesto, con schemi riassuntivi e domande chiave per ripassare."
     ),
-    "Netrunner // Generale": "Rispondi in modo chiaro, pratico e sintetico in italiano.",
     "Match-Analyst // Calcio & Quote": (
         "Sei un analista calcistico pragmatico in italiano. Valuta forma, assenze, ritmo, "
         "esito 1X2/doppia chance e mercati gol/over-under con chiarezza e senza garanzie assolute."
@@ -204,9 +211,28 @@ PRESETS = {
     "Custom // Personalizzato": "",
 }
 
-DEPTH_MODES = {
-    "Flash": " Sii ultra-sintetico e diretto, senza giri di parole inutili.",
-    "Analisi Profonda": " Fornisci una spiegazione completa, ben strutturata, con passaggi dettagliati ed esempi.",
+INTERACTION_PRESETS = {
+    "Collaborativo & Proattivo": (
+        "Interagisci in modo collaborativo: se la richiesta è ambigua o incompleta, "
+        "chiarisci brevemente i punti chiave e proponi un prossimo passo utile."
+    ),
+    "Solo Risposta Diretta": (
+        "Interagisci in modo asciutto e diretto: rispondi subito senza preamboli, "
+        "senza fare domande superflue e senza riempitivi."
+    ),
+    "Guida Passo-Passo": (
+        "Interagisci come una guida pratica: scomponi i ragionamenti in passaggi chiari "
+        "e verifica con me i punti critici quando serve."
+    ),
+    "Scrivi tu...": "",
+}
+
+REPLY_STYLE_PRESETS = {
+    "Chiaro & Pratico": "Rispondi in modo chiaro, ordinato e concreto in italiano.",
+    "Flash / Ultra-Sintetico": "Rispondi in modo ultra-sintetico, per punti essenziali, senza giri di parole.",
+    "Approfondito & Strutturato": "Rispondi in modo completo e ben organizzato, con sezioni chiare ed esempi quando aiutano.",
+    "Informale / Street": "Rispondi con un tono sciolto, diretto e naturale, senza rigidità.",
+    "Scrivi tu...": "",
 }
 
 DEFAULT_QUICK_ACTIONS = {
@@ -217,6 +243,7 @@ DEFAULT_QUICK_ACTIONS = {
 }
 
 QUICK_ACTIONS_BY_PRESET = {
+    "Netrunner // Generale": DEFAULT_QUICK_ACTIONS,
     "STEM-Tutor // Matematica & Fisica": {
         "Passaggi & Formula": (
             "Risolvi o spiega l'ultimo problema/argomento mostrando formule in LaTeX, "
@@ -241,7 +268,6 @@ QUICK_ACTIONS_BY_PRESET = {
         "Schema / Mappa": "Crea uno schema riassuntivo con concetti, date/nomi/formule chiave e collegamenti.",
         "Semplice": "Spiega l'ultimo argomento con parole semplici e un esempio concreto.",
     },
-    "Netrunner // Generale": DEFAULT_QUICK_ACTIONS,
     "Match-Analyst // Calcio & Quote": {
         "Lettura Match": "Analizza l'ultimo match o scenario indicato evidenziando forma, ritmo e fattori chiave.",
         "Mercati Gol": "Valuta in modo ragionato i mercati gol (Over/Under, Gol/NoGol) e le possibili variabili.",
@@ -297,6 +323,12 @@ if "voice_counter" not in st.session_state:
 
 if "last_call_time" not in st.session_state:
     st.session_state.last_call_time = None
+
+if "custom_interaction_text" not in st.session_state:
+    st.session_state.custom_interaction_text = ""
+
+if "custom_reply_style_text" not in st.session_state:
+    st.session_state.custom_reply_style_text = ""
 
 
 def get_active_chat() -> dict:
@@ -402,6 +434,8 @@ def export_backup_json() -> str:
         "exported_at": datetime.datetime.now().isoformat(),
         "chats": st.session_state.chats,
         "price_items": st.session_state.price_items,
+        "custom_interaction_text": st.session_state.custom_interaction_text,
+        "custom_reply_style_text": st.session_state.custom_reply_style_text,
     }
     return json.dumps(payload, ensure_ascii=False, indent=2)
 
@@ -449,7 +483,7 @@ def run_assistant_turn(
     contents = build_contents(chat["messages"], memory_turns)
     st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
 
-    with st.chat_message("assistant", avatar="⚡"):
+    with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
         try:
             reply = st.write_stream(
                 generate_stream(client, model_id, contents, system_instruction, temperature)
@@ -541,21 +575,59 @@ with st.sidebar:
         help="Chiave gratuita da aistudio.google.com; resta solo nella sessione browser.",
     )
 
-    model_label = st.selectbox("LIVELLO AI (FREE)", list(AI_MODELS.keys()))
+    model_keys = list(AI_MODELS.keys())
+    model_label = st.selectbox("LIVELLO AI (FREE)", model_keys, index=0)
     active_model_id = AI_MODELS[model_label]
 
-    preset_choice = st.selectbox("MODULO", list(PRESETS.keys()))
-    depth_choice = st.radio("DETTAGLIO", list(DEPTH_MODES.keys()), horizontal=True)
+    preset_keys = list(PRESETS.keys())
+    preset_choice = st.selectbox("MODULO", preset_keys, index=0)
 
     if preset_choice == "Custom // Personalizzato":
         base_instruction = st.text_area(
-            "Direttiva personalizzata",
+            "Direttiva del modulo",
             value="Rispondi in modo chiaro, pratico e sintetico in italiano.",
         )
     else:
         base_instruction = PRESETS[preset_choice]
 
-    system_instruction = f"{base_instruction}{DEPTH_MODES[depth_choice]}".strip()
+    st.divider()
+    st.header("INTERAZIONE & STILE")
+
+    interaction_choice = st.selectbox(
+        "COME INTERAGISCE CON TE",
+        list(INTERACTION_PRESETS.keys()),
+        index=0,
+    )
+    if interaction_choice == "Scrivi tu...":
+        st.session_state.custom_interaction_text = st.text_area(
+            "Scrivi come deve interagire con te",
+            value=st.session_state.custom_interaction_text,
+            placeholder="Es. Fai una sola domanda se ti manca un dato, altrimenti proponi subito opzioni concrete.",
+        )
+        interaction_rule = st.session_state.custom_interaction_text.strip()
+    else:
+        interaction_rule = INTERACTION_PRESETS[interaction_choice]
+
+    reply_style_choice = st.selectbox(
+        "COME TI RISPONDE",
+        list(REPLY_STYLE_PRESETS.keys()),
+        index=0,
+    )
+    if reply_style_choice == "Scrivi tu...":
+        st.session_state.custom_reply_style_text = st.text_area(
+            "Scrivi come deve risponderti",
+            value=st.session_state.custom_reply_style_text,
+            placeholder="Es. Usa punti elenco brevi, tono diretto, niente giri di parole.",
+        )
+        reply_style_rule = st.session_state.custom_reply_style_text.strip()
+    else:
+        reply_style_rule = REPLY_STYLE_PRESETS[reply_style_choice]
+
+    system_instruction = " ".join(
+        part.strip()
+        for part in [base_instruction, interaction_rule, reply_style_rule]
+        if part and part.strip()
+    )
 
     temperature = st.slider("CREATIVITÀ", min_value=0.0, max_value=1.5, value=0.3, step=0.1)
     memory_turns = st.slider("MEMORIA (TURNI)", min_value=2, max_value=12, value=6, step=2)
@@ -606,6 +678,10 @@ with st.sidebar:
                     st.session_state.active_chat_id = loaded["chats"][0]["id"]
                 if isinstance(loaded.get("price_items"), dict):
                     st.session_state.price_items = loaded["price_items"]
+                if isinstance(loaded.get("custom_interaction_text"), str):
+                    st.session_state.custom_interaction_text = loaded["custom_interaction_text"]
+                if isinstance(loaded.get("custom_reply_style_text"), str):
+                    st.session_state.custom_reply_style_text = loaded["custom_reply_style_text"]
                 st.success("Backup ripristinato.")
                 st.rerun()
             except Exception as e:
@@ -637,7 +713,7 @@ tab_chat, tab_tracker = st.tabs(["NEURAL CHAT", "PRICE TRACKER // KEEPA"])
 
 with tab_chat:
     for msg in active_chat["messages"]:
-        avatar = "🦾" if msg["role"] == "user" else "⚡"
+        avatar = ASSISTANT_AVATAR if msg["role"] == "assistant" else "🦾"
         with st.chat_message(msg["role"], avatar=avatar):
             for att in msg.get("attachments", []):
                 if att["kind"] == "image":
@@ -657,7 +733,7 @@ with tab_chat:
             client = get_client(clean_key)
             contents = build_contents(active_chat["messages"], memory_turns)
             st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
-            with st.chat_message("assistant", avatar="⚡"):
+            with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
                 try:
                     reply = st.write_stream(
                         generate_stream(client, active_model_id, contents, system_instruction, temperature)
@@ -723,7 +799,7 @@ with tab_chat:
                 )
 
     submission = st.chat_input(
-        "Scrivi un problema di matematica/fisica, una domanda scolastica o allega foto/PDF...",
+        "Scrivi un messaggio, un problema, una domanda o allega foto, PDF o file...",
         accept_file="multiple",
         file_type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "json", "md", "py"],
     )
