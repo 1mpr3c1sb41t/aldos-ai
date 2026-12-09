@@ -360,6 +360,27 @@ PRESETS = {
         "You are a polyglot AI assistant fluent in all languages of the world. "
         "Reply clearly, practically, and concisely in the user's language (or the language of the prompt/file)."
     ),
+    "Competenze digitali e informatiche": (
+        "Sei uno specialista in competenze digitali e informatiche multilingue. "
+        "Supporta programmazione, scripting, debugging, architetture software, dati/file, "
+        "automazione, strumenti digitali, sicurezza operativa e buone pratiche con codice chiaro, "
+        "spiegazioni essenziali e soluzioni pratiche."
+    ),
+    "Competenze linguistiche e comunicative": (
+        "Sei uno specialista in competenze linguistiche e comunicative in tutte le lingue del mondo. "
+        "Supporta traduzione, adattamento culturale, sintesi, riscrittura, chiarezza espositiva, "
+        "tono comunicativo, struttura del discorso, argomentazione e revisione testi in modo naturale e preciso."
+    ),
+    "Competenze analitiche, scientifiche e di ricerca": (
+        "Sei uno specialista in competenze analitiche, scientifiche e di ricerca multilingue. "
+        "Analizza dati, ipotesi, modelli matematici/fisici/scientifici, evidenze e fonti con rigore logico, "
+        "formule in LaTeX ($...$ e $$...$$), controllo delle assunzioni, limiti dell'analisi e verifiche."
+    ),
+    "Competenze organizzative e progettuali": (
+        "Sei uno specialista in competenze organizzative e progettuali multilingue. "
+        "Struttura obiettivi, priorità, fasi operative, tempi, risorse, dipendenze, rischi e piani d'azione "
+        "concreti, chiari e orientati all'esecuzione."
+    ),
     "STEM-Tutor // Math & Physics": (
         "You are a rigorous math and physics tutor fluent in all languages. "
         "Solve problems step by step in the user's language showing: 1) Given & unknowns in SI units, "
@@ -396,8 +417,31 @@ DEFAULT_QUICK_ACTIONS = {
     "Translate": "Translate the last message or document accurately (detect source language automatically).",
 }
 
+COMPETENCE_QUICK_ACTIONS = {
+    "Digitali & IT": (
+        "Apply 'Competenze digitali e informatiche' to the last message/file/code: provide technical diagnosis, "
+        "clean implementation/fix, and practical verification steps."
+    ),
+    "Linguistiche & Com.": (
+        "Apply 'Competenze linguistiche e comunicative' to the last message/text/file: refine clarity, tone, "
+        "structure, and phrasing (or translate accurately if requested)."
+    ),
+    "Analitiche & Ricerca": (
+        "Apply 'Competenze analitiche, scientifiche e di ricerca' to the last topic/file: break down variables, "
+        "logic/evidence, key formulas or method, assumptions, and limitations."
+    ),
+    "Org. & Progettuali": (
+        "Apply 'Competenze organizzative e progettuali' to the last topic/goal: organize priorities, phases, "
+        "actionable steps, key risks, and next milestone."
+    ),
+}
+
 QUICK_ACTIONS_BY_PRESET = {
     "Netrunner // General": DEFAULT_QUICK_ACTIONS,
+    "Competenze digitali e informatiche": COMPETENCE_QUICK_ACTIONS,
+    "Competenze linguistiche e comunicative": COMPETENCE_QUICK_ACTIONS,
+    "Competenze analitiche, scientifiche e di ricerca": COMPETENCE_QUICK_ACTIONS,
+    "Competenze organizzative e progettuali": COMPETENCE_QUICK_ACTIONS,
     "STEM-Tutor // Math & Physics": {
         "Steps & Formula": "Solve or explain the last problem/topic showing LaTeX formulas, intermediate steps, and verified final result.",
         "Similar Problem": "Create a similar problem of equal difficulty with a step-by-step solution at the end.",
@@ -496,6 +540,9 @@ if "what_if_output" not in st.session_state:
 if "raw_truth_output" not in st.session_state:
     st.session_state.raw_truth_output = ""
 
+if "skill_map_output" not in st.session_state:
+    st.session_state.skill_map_output = ""
+
 
 def get_active_chat() -> dict:
     for c in st.session_state.chats:
@@ -539,7 +586,10 @@ def get_client(key: str) -> genai.Client:
 def build_effective_system_instruction(base_instruction: str, language_choice: str) -> str:
     parts: list[str] = [
         "POLYGLOT ENGINE: You understand and can speak every language and script in the world. "
-        "By default, reply in the exact language of the user's message or attached content unless instructed otherwise."
+        "By default, reply in the exact language of the user's message or attached content unless instructed otherwise.",
+        "CORE COMPETENCE DOMAINS: Operate seamlessly across Competenze digitali e informatiche, "
+        "Competenze linguistiche e comunicative, Competenze analitiche, scientifiche e di ricerca, "
+        "and Competenze organizzative e progettuali.",
     ]
 
     lang_rule = LANGUAGE_MODES.get(language_choice, "")
@@ -660,6 +710,7 @@ def export_backup_json() -> str:
             "session_dossier": st.session_state.session_dossier,
             "what_if_output": st.session_state.what_if_output,
             "raw_truth_output": st.session_state.raw_truth_output,
+            "skill_map_output": st.session_state.skill_map_output,
         },
     }
     return json.dumps(payload, ensure_ascii=False, indent=2)
@@ -882,6 +933,7 @@ with st.sidebar:
             st.session_state.session_dossier = ""
             st.session_state.what_if_output = ""
             st.session_state.raw_truth_output = ""
+            st.session_state.skill_map_output = ""
             st.rerun()
     with col2:
         can_regen = (
@@ -937,6 +989,8 @@ with st.sidebar:
                     st.session_state.what_if_output = bo["what_if_output"]
                 if isinstance(bo.get("raw_truth_output"), str):
                     st.session_state.raw_truth_output = bo["raw_truth_output"]
+                if isinstance(bo.get("skill_map_output"), str):
+                    st.session_state.skill_map_output = bo["skill_map_output"]
                 st.success("Backup restored.")
                 st.rerun()
             except Exception as e:
@@ -967,7 +1021,7 @@ st.markdown(
 tab_chat, tab_tracker = st.tabs(["NEURAL CHAT", "PRICE TRACKER // KEEPA"])
 
 with tab_chat:
-    b_col1, b_col2, b_col3, b_col4 = st.columns(4)
+    b_col1, b_col2, b_col3, b_col4, b_col5 = st.columns(5)
     with b_col1:
         raw_truth_clicked = st.button(
             "RAW TRUTH",
@@ -990,12 +1044,20 @@ with tab_chat:
             help="Simulates best, base, and worst scenarios for the latest topic.",
         )
     with b_col4:
+        skill_map_clicked = st.button(
+            "4 COMPETENZE",
+            disabled=not bool(active_chat["messages"]),
+            use_container_width=True,
+            help="Breaks down the latest topic across the 4 competence areas.",
+        )
+    with b_col5:
         clear_extra_clicked = st.button(
             "CLEAR EXTRA BOXES",
             disabled=not bool(
                 st.session_state.session_dossier
                 or st.session_state.what_if_output
                 or st.session_state.raw_truth_output
+                or st.session_state.skill_map_output
             ),
             use_container_width=True,
         )
@@ -1004,6 +1066,7 @@ with tab_chat:
         st.session_state.session_dossier = ""
         st.session_state.what_if_output = ""
         st.session_state.raw_truth_output = ""
+        st.session_state.skill_map_output = ""
         st.rerun()
 
     if raw_truth_clicked:
@@ -1080,6 +1143,32 @@ with tab_chat:
             except Exception as e:
                 st.error(f"What-If Lab error: {e}")
 
+    if skill_map_clicked:
+        if not clean_key:
+            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
+        else:
+            client = get_client(clean_key)
+            st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
+            skill_prompt = (
+                "Analyze the latest topic/message/file in the chat (replying in the conversation's language "
+                "or requested language) using these exact 4 competence headings:\n"
+                "- **Competenze digitali e informatiche:**\n"
+                "- **Competenze linguistiche e comunicative:**\n"
+                "- **Competenze analitiche, scientifiche e di ricerca:**\n"
+                "- **Competenze organizzative e progettuali:**"
+            )
+            try:
+                skill_contents = build_contents(active_chat["messages"], min(len(active_chat["messages"]), 8))
+                skill_contents.append(
+                    types.Content(role="user", parts=[types.Part.from_text(text=skill_prompt)])
+                )
+                st.session_state.skill_map_output = "".join(
+                    generate_stream(client, active_model_id, skill_contents, system_instruction, 0.25)
+                ) or "No competence breakdown generated."
+                st.rerun()
+            except Exception as e:
+                st.error(f"4 Competenze error: {e}")
+
     if st.session_state.raw_truth_output:
         st.markdown(
             f"""
@@ -1112,6 +1201,17 @@ with tab_chat:
             unsafe_allow_html=True,
         )
         st.markdown(st.session_state.what_if_output)
+
+    if st.session_state.skill_map_output:
+        st.markdown(
+            f"""
+            <div class="blackops-box">
+                <div class="vice-subtitle" style="margin-top:0;">4 COMPETENZE // MATRIX</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.markdown(st.session_state.skill_map_output)
 
     for msg in active_chat["messages"]:
         avatar = ASSISTANT_AVATAR if msg["role"] == "assistant" else USER_AVATAR
