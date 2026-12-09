@@ -97,15 +97,6 @@ section[data-testid="stSidebar"] h3 {
     background: rgba(0, 243, 255, 0.1);
 }
 
-.search-box {
-    background: rgba(10, 13, 28, 0.92);
-    border: 1px solid rgba(0, 243, 255, 0.35);
-    border-left: 4px solid var(--neon-yellow);
-    padding: 0.85rem 1rem;
-    border-radius: 4px;
-    margin: 0.5rem 0 1rem 0;
-}
-
 div[data-testid="stChatMessage"] {
     background: rgba(13, 16, 33, 0.86);
     border: 1px solid rgba(0, 243, 255, 0.28);
@@ -179,9 +170,6 @@ AI_MODELS = {
     "Free // Gemini 4 Hydrogen (Veloce)": "gemini-4-hydrogen",
     "Free // Gemini 3.8 Flash (Bilanciato)": "gemini-3.8-flash",
     "Free // Gemini 3.5 Flash-Lite (Leggero)": "gemini-3.5-flash-lite",
-    "Max Power // Gemini 4 Carbon (Paid API)": "gemini-4-carbon",
-    "Pro Coding // Gemini 4 Neon (Paid API)": "gemini-4-neon",
-    "Deep Pro // Gemini 3.1 Pro Preview": "gemini-3.1-pro-preview",
 }
 
 PRESETS = {
@@ -268,9 +256,6 @@ if "voice_counter" not in st.session_state:
 if "last_call_time" not in st.session_state:
     st.session_state.last_call_time = None
 
-if "live_search_result" not in st.session_state:
-    st.session_state.live_search_result = None
-
 
 def get_active_chat() -> dict:
     for c in st.session_state.chats:
@@ -318,81 +303,24 @@ def build_contents(messages: list[dict], limit: int) -> list[types.Content]:
     return contents
 
 
-def extract_sources(response) -> list[str]:
-    sources: list[str] = []
-    candidates = getattr(response, "candidates", None) or []
-    for cand in candidates:
-        meta = getattr(cand, "grounding_metadata", None)
-        chunks = getattr(meta, "grounding_chunks", None) or []
-        for ch in chunks:
-            web = getattr(ch, "web", None)
-            uri = getattr(web, "uri", None) if web else None
-            title = getattr(web, "title", None) if web else None
-            if uri and uri not in sources:
-                sources.append(f"[{title or uri}]({uri})")
-    return sources
-
-
-def execute_live_web_search(
-    client: genai.Client,
-    model_id: str,
-    query: str,
-    temperature: float,
-) -> tuple[str, list[str]]:
-    resp = client.models.generate_content(
-        model=model_id,
-        contents=(
-            f"Cerca sul web informazioni aggiornate su: {query}\n"
-            "Rispondi in italiano in modo chiaro, sintetico e ordinato, indicando date o dettagli rilevanti."
-        ),
-        config=types.GenerateContentConfig(
-            system_instruction="Sei un assistente di ricerca web preciso e aggiornato in italiano.",
-            temperature=temperature,
-            tools=[types.Tool(google_search=types.GoogleSearch())],
-        ),
-    )
-    return resp.text or "Nessun risultato testuale trovato.", extract_sources(resp)
-
-
-def run_generation(
+def generate_stream(
     client: genai.Client,
     model_id: str,
     contents: list[types.Content],
     system_instruction: str,
     temperature: float,
-    use_web_search: bool,
 ):
-    tools = [types.Tool(google_search=types.GoogleSearch())] if use_web_search else None
-    config = types.GenerateContentConfig(
-        system_instruction=system_instruction,
-        temperature=temperature,
-        tools=tools,
-    )
-
-    if use_web_search:
-        resp = client.models.generate_content(
-            model=model_id,
-            contents=contents,
-            config=config,
-        )
-        text = resp.text or ""
-        sources = extract_sources(resp)
-        if sources:
-            text += "\n\n**Fonti web:** " + " · ".join(sources[:5])
-        return text, False
-
     response_stream = client.models.generate_content_stream(
         model=model_id,
         contents=contents,
-        config=config,
+        config=types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            temperature=temperature,
+        ),
     )
-
-    def _stream():
-        for chunk in response_stream:
-            if chunk.text:
-                yield chunk.text
-
-    return _stream(), True
+    for chunk in response_stream:
+        if chunk.text:
+            yield chunk.text
 
 
 def format_chat_markdown(messages: list[dict], title: str) -> str:
@@ -459,24 +387,6 @@ def try_fetch_amazon_price(url: str) -> tuple[float | None, str]:
         return None, "Controllo automatico bloccato dal sito: inserisci il prezzo a mano."
 
 
-def render_generation_output(
-    client: genai.Client,
-    model_id: str,
-    contents: list[types.Content],
-    system_instruction: str,
-    temperature: float,
-    use_web_search: bool,
-) -> str:
-    output, is_stream = run_generation(
-        client, model_id, contents, system_instruction, temperature, use_web_search
-    )
-    if is_stream:
-        reply = st.write_stream(output)
-        return reply or "Nessun segnale testuale ricevuto dal nodo."
-    st.markdown(output)
-    return output or "Nessun segnale testuale ricevuto dal nodo."
-
-
 def run_assistant_turn(
     chat: dict,
     user_text: str,
@@ -486,7 +396,6 @@ def run_assistant_turn(
     memory_turns: int,
     system_instruction: str,
     temperature: float,
-    use_web_search: bool,
 ) -> None:
     update_chat_title_if_needed(chat, user_text)
     chat["messages"].append({"role": "user", "content": user_text, "attachments": attachments})
@@ -507,9 +416,12 @@ def run_assistant_turn(
 
     with st.chat_message("assistant", avatar="⚡"):
         try:
-            reply = render_generation_output(
-                client, model_id, contents, system_instruction, temperature, use_web_search
+            reply = st.write_stream(
+                generate_stream(client, model_id, contents, system_instruction, temperature)
             )
+            if not reply:
+                reply = "Nessun segnale testuale ricevuto dal nodo."
+                st.markdown(reply)
             chat["messages"].append({"role": "assistant", "content": reply})
             st.rerun()
         except Exception as e:
@@ -522,14 +434,7 @@ def run_assistant_turn(
             elif "403" in error_text or "404" in error_text or "PERMISSION_DENIED" in error_text:
                 st.error(
                     f"MODELLO NON ABILITATO O CHIAVE SENZA ACCESSO: {error_text}\n\n"
-                    "Se hai selezionato un modello 'Paid API' su una chiave gratuita, "
-                    "passa a un modello 'Free //' nella sidebar."
-                )
-            elif use_web_search:
-                st.error(
-                    f"WEB SEARCH ERROR: {error_text}\n\n"
-                    "Se la tua chiave non supporta Google Search Grounding su questo modello, "
-                    "disattiva 'WEB SEARCH IN CHAT' o cambia livello AI."
+                    "Prova a selezionare un altro modello Free nella sidebar."
                 )
             else:
                 st.error(f"SYSTEM ERROR: {error_text}")
@@ -598,17 +503,11 @@ with st.sidebar:
         "GEMINI API KEY",
         type="password",
         placeholder="AIzaSy...",
-        help="Chiave API personale da aistudio.google.com; resta solo nella sessione browser.",
+        help="Chiave gratuita da aistudio.google.com; resta solo nella sessione browser.",
     )
 
-    model_label = st.selectbox("LIVELLO AI", list(AI_MODELS.keys()))
+    model_label = st.selectbox("LIVELLO AI (FREE)", list(AI_MODELS.keys()))
     active_model_id = AI_MODELS[model_label]
-
-    use_web_search = st.checkbox(
-        "WEB SEARCH IN CHAT",
-        value=False,
-        help="Abilita la ricerca Google anche durante i normali messaggi della chat.",
-    )
 
     preset_choice = st.selectbox("MODULO", list(PRESETS.keys()))
     depth_choice = st.radio("DETTAGLIO", list(DEPTH_MODES.keys()), horizontal=True)
@@ -682,9 +581,8 @@ if clean_key != st.session_state.active_key:
     get_client.clear()
     st.session_state.active_key = clean_key
 
-search_tag = " · WEB SEARCH ON" if use_web_search else ""
 status_html = (
-    f'<span class="cyber-badge online">● ONLINE // {active_model_id.upper()}{search_tag}</span>'
+    f'<span class="cyber-badge online">● ONLINE // {active_model_id.upper()}</span>'
     if clean_key
     else '<span class="cyber-badge">▲ STANDBY // INSERISCI GEMINI API KEY</span>'
 )
@@ -693,7 +591,7 @@ st.markdown(
     f"""
     <div class="cyber-header">
         <div class="cyber-title">ALDO'S AI</div>
-        <div class="cyber-subtitle">CYBER TERMINAL // WEB SEARCH LIVE + MULTI-TIER ENGINE</div>
+        <div class="cyber-subtitle">CYBER TERMINAL // FREE TIER ENGINE + ZERO-COST CLIENT KEY</div>
         {status_html}
     </div>
     """,
@@ -703,60 +601,6 @@ st.markdown(
 tab_chat, tab_tracker = st.tabs(["NEURAL CHAT", "PRICE TRACKER"])
 
 with tab_chat:
-    st.markdown("**🌐 WEB SEARCH (LIVE)**")
-    ws_col1, ws_col2 = st.columns([5, 1])
-    web_query = ws_col1.text_input(
-        "Cerca sul web in tempo reale",
-        placeholder="Es. ultime notizie, risultati, quote o info aggiornate...",
-        label_visibility="collapsed",
-    ).strip()
-    run_web_btn = ws_col2.button("CERCA", use_container_width=True)
-
-    if run_web_btn:
-        if not clean_key:
-            st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
-        elif not web_query:
-            st.warning("Scrivi qualcosa da cercare sul web.")
-        else:
-            client = get_client(clean_key)
-            st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
-            try:
-                ans_text, src_list = execute_live_web_search(
-                    client, active_model_id, web_query, temperature
-                )
-                st.session_state.live_search_result = {
-                    "query": web_query,
-                    "answer": ans_text,
-                    "sources": src_list,
-                }
-            except Exception as e:
-                st.error(f"WEB SEARCH ERROR: {e}")
-
-    if st.session_state.live_search_result:
-        res_data = st.session_state.live_search_result
-        st.markdown('<div class="search-box">', unsafe_allow_html=True)
-        st.markdown(f"**Risultato Web Search:** *{res_data['query']}*")
-        st.markdown(res_data["answer"])
-        if res_data["sources"]:
-            st.markdown("**Fonti:** " + " · ".join(res_data["sources"][:5]))
-        b_send, b_clear = st.columns(2)
-        with b_send:
-            if st.button("INVIA RISULTATO IN CHAT", use_container_width=True):
-                combined = f"Ricerca web su **{res_data['query']}**:\n\n{res_data['answer']}"
-                if res_data["sources"]:
-                    combined += "\n\nFonti: " + " · ".join(res_data["sources"][:5])
-                update_chat_title_if_needed(active_chat, f"Web: {res_data['query']}")
-                active_chat["messages"].append({"role": "assistant", "content": combined})
-                st.session_state.live_search_result = None
-                st.rerun()
-        with b_clear:
-            if st.button("CHIUDI RICERCA", use_container_width=True):
-                st.session_state.live_search_result = None
-                st.rerun()
-        st.markdown("</div>", unsafe_allow_html=True)
-
-    st.divider()
-
     for msg in active_chat["messages"]:
         avatar = "🦾" if msg["role"] == "user" else "⚡"
         with st.chat_message(msg["role"], avatar=avatar):
@@ -780,9 +624,12 @@ with tab_chat:
             st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
             with st.chat_message("assistant", avatar="⚡"):
                 try:
-                    reply = render_generation_output(
-                        client, active_model_id, contents, system_instruction, temperature, use_web_search
+                    reply = st.write_stream(
+                        generate_stream(client, active_model_id, contents, system_instruction, temperature)
                     )
+                    if not reply:
+                        reply = "Nessun segnale testuale ricevuto dal nodo."
+                        st.markdown(reply)
                     active_chat["messages"].append({"role": "assistant", "content": reply})
                     st.rerun()
                 except Exception as e:
@@ -808,7 +655,6 @@ with tab_chat:
                 memory_turns,
                 system_instruction,
                 temperature,
-                use_web_search,
             )
 
     with st.expander("Input Vocale"):
@@ -833,7 +679,6 @@ with tab_chat:
                     memory_turns,
                     system_instruction,
                     temperature,
-                    use_web_search,
                 )
 
     submission = st.chat_input(
@@ -862,7 +707,6 @@ with tab_chat:
                 memory_turns,
                 system_instruction,
                 temperature,
-                use_web_search,
             )
 
 with tab_tracker:
@@ -952,14 +796,12 @@ with tab_tracker:
                     client = get_client(clean_key)
                     st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
                     try:
-                        reply = render_generation_output(
-                            client,
-                            active_model_id,
-                            build_contents(active_chat["messages"], memory_turns),
-                            system_instruction,
-                            temperature,
-                            use_web_search,
+                        reply = st.write_stream(
+                            generate_stream(client, active_model_id, build_contents(active_chat["messages"], memory_turns), system_instruction, temperature)
                         )
+                        if not reply:
+                            reply = "Nessuna risposta."
+                            st.markdown(reply)
                         active_chat["messages"].append({"role": "assistant", "content": reply})
                         st.success("Analisi aggiunta nella scheda NEURAL CHAT.")
                     except Exception as e:
@@ -992,14 +834,12 @@ with tab_tracker:
                     client = get_client(clean_key)
                     st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
                     try:
-                        reply = render_generation_output(
-                            client,
-                            active_model_id,
-                            build_contents(active_chat["messages"], memory_turns),
-                            system_instruction,
-                            temperature,
-                            use_web_search,
+                        reply = st.write_stream(
+                            generate_stream(client, active_model_id, build_contents(active_chat["messages"], memory_turns), system_instruction, temperature)
                         )
+                        if not reply:
+                            reply = "Nessuna risposta."
+                            st.markdown(reply)
                         active_chat["messages"].append({"role": "assistant", "content": reply})
                         st.success("Confronto aggiunto nella scheda NEURAL CHAT.")
                     except Exception as e:
