@@ -6,8 +6,13 @@ import streamlit as st
 from google import genai
 from google.genai import types
 
-LOGO_PATH = Path(__file__).resolve().parent / "gta-vi.png"
-ASSISTANT_AVATAR = str(LOGO_PATH) if LOGO_PATH.exists() else "⚡"
+BASE_DIR = Path(__file__).resolve().parent
+# SOPRA (utente) = l'uomo | SOTTO (assistente) = la ragazza
+USER_LOGO_PATH = BASE_DIR / "user-avatar.png"
+ASSISTANT_LOGO_PATH = BASE_DIR / "gta-vi.png"
+
+USER_AVATAR = str(USER_LOGO_PATH) if USER_LOGO_PATH.exists() else "🕶️"
+ASSISTANT_AVATAR = str(ASSISTANT_LOGO_PATH) if ASSISTANT_LOGO_PATH.exists() else "⚡"
 PAGE_ICON = ASSISTANT_AVATAR
 
 st.set_page_config(
@@ -29,6 +34,10 @@ GTA6_CSS = """
     --vice-text: #f3efff;
 }
 
+html, body, .stApp {
+    overflow-x: hidden;
+}
+
 .stApp {
     background-color: var(--vice-night);
     background-image:
@@ -37,6 +46,14 @@ GTA6_CSS = """
         radial-gradient(circle at 18% 78%, rgba(0, 229, 255, 0.14), transparent 42%);
     color: var(--vice-text);
     font-family: 'Space Grotesk', sans-serif;
+}
+
+.main .block-container {
+    max-width: 1280px;
+    padding-top: 1.35rem;
+    padding-bottom: 2.5rem;
+    padding-left: 1.6rem;
+    padding-right: 1.6rem;
 }
 
 section[data-testid="stSidebar"] {
@@ -83,6 +100,7 @@ section[data-testid="stSidebar"] h3 {
     margin-top: 0.3rem;
     letter-spacing: 1.2px;
     text-transform: uppercase;
+    word-break: break-word;
 }
 
 .vice-badge {
@@ -96,6 +114,8 @@ section[data-testid="stSidebar"] h3 {
     background: rgba(255, 184, 0, 0.1);
     border-radius: 3px;
     letter-spacing: 1px;
+    max-width: 100%;
+    word-break: break-word;
 }
 
 .vice-badge.online {
@@ -136,6 +156,29 @@ div[data-testid="stChatMessage"]:nth-of-type(even) {
     border-left: 4px solid var(--vice-pink);
 }
 
+div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"],
+div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] > div {
+    width: 46px !important;
+    height: 46px !important;
+    min-width: 46px !important;
+    min-height: 46px !important;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+}
+
+div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] img {
+    width: 46px !important;
+    height: 46px !important;
+    min-width: 46px !important;
+    min-height: 46px !important;
+    max-width: 46px !important;
+    max-height: 46px !important;
+    object-fit: cover !important;
+    object-position: center top !important;
+    border-radius: 8px !important;
+    display: block !important;
+}
+
 .stButton > button, .stDownloadButton > button {
     font-family: 'Anton', sans-serif !important;
     font-size: 0.82rem !important;
@@ -145,6 +188,7 @@ div[data-testid="stChatMessage"]:nth-of-type(even) {
     background: rgba(255, 42, 133, 0.16) !important;
     border: 1px solid rgba(0, 229, 255, 0.7) !important;
     border-radius: 3px !important;
+    min-height: 2.5rem;
 }
 
 .stButton > button:hover, .stDownloadButton > button:hover {
@@ -166,6 +210,7 @@ div[data-testid="stTextArea"] textarea {
     color: #ffffff !important;
     border: 1px solid rgba(0, 229, 255, 0.45) !important;
     font-family: 'Space Grotesk', sans-serif !important;
+    font-size: 0.96rem !important;
 }
 
 div[data-testid="stChatInput"] textarea:focus,
@@ -186,6 +231,63 @@ div[data-testid="stMetricValue"] {
     color: var(--vice-gold) !important;
     font-size: 1.3rem !important;
     letter-spacing: 0.8px;
+}
+
+@media (max-width: 768px) {
+    .main .block-container {
+        padding-top: 0.85rem;
+        padding-bottom: 2rem;
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+    }
+
+    .vice-header {
+        padding: 0.8rem 0.95rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .vice-title {
+        font-size: 1.75rem;
+        letter-spacing: 1.6px;
+    }
+
+    .vice-subtitle {
+        font-size: 0.68rem;
+        letter-spacing: 0.7px;
+    }
+
+    .vice-badge {
+        font-size: 0.65rem;
+        padding: 0.18rem 0.48rem;
+    }
+
+    div[data-testid="stChatMessage"] {
+        padding: 0.7rem 0.78rem;
+        margin-bottom: 0.6rem;
+    }
+
+    div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"],
+    div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] > div,
+    div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] img {
+        width: 40px !important;
+        height: 40px !important;
+        min-width: 40px !important;
+        min-height: 40px !important;
+        max-width: 40px !important;
+        max-height: 40px !important;
+        border-radius: 7px !important;
+    }
+
+    .stButton > button, .stDownloadButton > button {
+        font-size: 0.76rem !important;
+        padding-left: 0.45rem !important;
+        padding-right: 0.45rem !important;
+        min-height: 2.75rem;
+    }
+
+    div[data-testid="stMetricValue"] {
+        font-size: 1.08rem !important;
+    }
 }
 </style>
 """
@@ -534,7 +636,7 @@ def run_assistant_turn(
     update_chat_title_if_needed(chat, user_text)
     chat["messages"].append({"role": "user", "content": user_text, "attachments": attachments})
 
-    with st.chat_message("user", avatar="🦾"):
+    with st.chat_message("user", avatar=USER_AVATAR):
         for att in attachments:
             if att["kind"] == "image":
                 st.image(att["bytes"], caption=att["name"], use_container_width=True)
@@ -943,7 +1045,7 @@ with tab_chat:
         st.markdown(st.session_state.what_if_output)
 
     for msg in active_chat["messages"]:
-        avatar = ASSISTANT_AVATAR if msg["role"] == "assistant" else "🦾"
+        avatar = ASSISTANT_AVATAR if msg["role"] == "assistant" else USER_AVATAR
         with st.chat_message(msg["role"], avatar=avatar):
             for att in msg.get("attachments", []):
                 if att["kind"] == "image":
