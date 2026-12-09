@@ -1,4 +1,5 @@
 import datetime
+import json
 import re
 import urllib.request
 import streamlit as st
@@ -27,34 +28,18 @@ CYBERPUNK_CSS = """
 .stApp {
     background-color: var(--bg-dark);
     background-image:
-        linear-gradient(rgba(0, 243, 255, 0.04) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(0, 243, 255, 0.04) 1px, transparent 1px),
-        radial-gradient(circle at 15% 15%, rgba(255, 0, 127, 0.14), transparent 40%),
-        radial-gradient(circle at 85% 80%, rgba(0, 243, 255, 0.14), transparent 40%);
+        linear-gradient(rgba(0, 243, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 243, 255, 0.035) 1px, transparent 1px),
+        radial-gradient(circle at 15% 15%, rgba(255, 0, 127, 0.12), transparent 40%),
+        radial-gradient(circle at 85% 80%, rgba(0, 243, 255, 0.12), transparent 40%);
     background-size: 36px 36px, 36px 36px, 100% 100%, 100% 100%;
     color: var(--text-main);
     font-family: 'Rajdhani', sans-serif;
 }
 
-.stApp::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    background: repeating-linear-gradient(
-        0deg,
-        rgba(0, 0, 0, 0.15) 0px,
-        rgba(0, 0, 0, 0.15) 1px,
-        transparent 1px,
-        transparent 3px
-    );
-    pointer-events: none;
-    z-index: 9999;
-}
-
 section[data-testid="stSidebar"] {
     background: linear-gradient(180deg, #090b16 0%, #0e1226 100%);
-    border-right: 1px solid rgba(0, 243, 255, 0.35);
-    box-shadow: 4px 0 24px rgba(0, 243, 255, 0.08);
+    border-right: 1px solid rgba(0, 243, 255, 0.32);
 }
 
 section[data-testid="stSidebar"] h1,
@@ -68,45 +53,42 @@ section[data-testid="stSidebar"] h3 {
 
 .cyber-header {
     border: 1px solid var(--neon-cyan);
-    background: linear-gradient(135deg, rgba(13, 16, 33, 0.92), rgba(24, 10, 36, 0.92));
-    padding: 1.1rem 1.35rem;
+    background: linear-gradient(135deg, rgba(13, 16, 33, 0.94), rgba(22, 11, 34, 0.94));
+    padding: 1rem 1.3rem;
     margin-bottom: 1rem;
-    clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
-    box-shadow: 0 0 22px rgba(0, 243, 255, 0.18), inset 0 0 16px rgba(255, 0, 127, 0.12);
+    clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+    box-shadow: 0 0 18px rgba(0, 243, 255, 0.14);
 }
 
 .cyber-title {
     font-family: 'Orbitron', sans-serif;
-    font-size: 2rem;
+    font-size: 1.9rem;
     font-weight: 800;
     letter-spacing: 3px;
     margin: 0;
     color: #ffffff;
-    text-shadow:
-        -2px 0 var(--neon-pink),
-        2px 0 var(--neon-cyan),
-        0 0 18px rgba(0, 243, 255, 0.65);
+    text-shadow: -2px 0 var(--neon-pink), 2px 0 var(--neon-cyan);
 }
 
 .cyber-subtitle {
     font-family: 'Share Tech Mono', monospace;
-    font-size: 0.82rem;
+    font-size: 0.8rem;
     color: var(--neon-cyan);
-    margin-top: 0.3rem;
+    margin-top: 0.25rem;
     letter-spacing: 1px;
 }
 
 .cyber-badge {
     display: inline-block;
     font-family: 'Share Tech Mono', monospace;
-    font-size: 0.74rem;
-    padding: 0.2rem 0.6rem;
-    margin-top: 0.6rem;
+    font-size: 0.72rem;
+    padding: 0.18rem 0.55rem;
+    margin-top: 0.55rem;
     border: 1px solid var(--neon-yellow);
     color: var(--neon-yellow);
     background: rgba(252, 238, 10, 0.08);
     text-transform: uppercase;
-    letter-spacing: 1.5px;
+    letter-spacing: 1.2px;
 }
 
 .cyber-badge.online {
@@ -116,38 +98,34 @@ section[data-testid="stSidebar"] h3 {
 }
 
 div[data-testid="stChatMessage"] {
-    background: rgba(13, 16, 33, 0.85);
-    border: 1px solid rgba(0, 243, 255, 0.35);
+    background: rgba(13, 16, 33, 0.86);
+    border: 1px solid rgba(0, 243, 255, 0.28);
     border-left: 4px solid var(--neon-cyan);
     border-radius: 4px;
-    padding: 0.85rem 1rem;
-    margin-bottom: 0.8rem;
-    box-shadow: 0 0 14px rgba(0, 243, 255, 0.08);
-    font-size: 1.04rem;
+    padding: 0.8rem 1rem;
+    margin-bottom: 0.75rem;
+    font-size: 1.03rem;
 }
 
 div[data-testid="stChatMessage"]:nth-of-type(even) {
-    border-color: rgba(255, 0, 127, 0.4);
+    border-color: rgba(255, 0, 127, 0.32);
     border-left: 4px solid var(--neon-pink);
-    box-shadow: 0 0 14px rgba(255, 0, 127, 0.08);
 }
 
 .stButton > button, .stDownloadButton > button {
     font-family: 'Orbitron', sans-serif !important;
-    font-size: 0.70rem !important;
+    font-size: 0.68rem !important;
     letter-spacing: 0.8px;
     text-transform: uppercase;
     color: var(--neon-cyan) !important;
-    background: rgba(0, 243, 255, 0.07) !important;
-    border: 1px solid var(--neon-cyan) !important;
+    background: rgba(0, 243, 255, 0.06) !important;
+    border: 1px solid rgba(0, 243, 255, 0.65) !important;
     border-radius: 2px !important;
-    transition: all 0.2s ease-in-out !important;
 }
 
 .stButton > button:hover, .stDownloadButton > button:hover {
     background: var(--neon-cyan) !important;
     color: #07080f !important;
-    box-shadow: 0 0 16px var(--neon-cyan);
 }
 
 .stButton > button:disabled, .stDownloadButton > button:disabled {
@@ -161,19 +139,13 @@ div[data-testid="stTextInput"] input,
 div[data-testid="stTextArea"] textarea {
     background-color: #0a0d1c !important;
     color: #f8fafc !important;
-    border: 1px solid rgba(0, 243, 255, 0.45) !important;
+    border: 1px solid rgba(0, 243, 255, 0.4) !important;
     font-family: 'Share Tech Mono', monospace !important;
-}
-
-div[data-testid="stChatInput"] textarea:focus,
-div[data-testid="stTextInput"] input:focus {
-    border-color: var(--neon-pink) !important;
-    box-shadow: 0 0 12px rgba(255, 0, 127, 0.35) !important;
 }
 
 div[data-testid="stMetric"] {
     background: rgba(0, 243, 255, 0.05);
-    border: 1px solid rgba(0, 243, 255, 0.25);
+    border: 1px solid rgba(0, 243, 255, 0.22);
     padding: 0.45rem 0.65rem;
     border-radius: 3px;
 }
@@ -181,7 +153,7 @@ div[data-testid="stMetric"] {
 div[data-testid="stMetricValue"] {
     font-family: 'Orbitron', sans-serif !important;
     color: var(--neon-yellow) !important;
-    font-size: 1.15rem !important;
+    font-size: 1.1rem !important;
 }
 </style>
 """
@@ -190,18 +162,33 @@ st.markdown(CYBERPUNK_CSS, unsafe_allow_html=True)
 
 PRESETS = {
     "Netrunner // Generale": "Rispondi in modo chiaro, pratico e sintetico in italiano.",
-    "Cyber-Tutor // Spiegazioni": "Spiega ogni argomento in modo semplice, passo passo e con esempi concreti in italiano.",
-    "Code-Hacker // Programmazione": "Sei un programmatore esperto. Fornisci codice pulito, commentato e spiegazioni essenziali in italiano.",
-    "Optic-Scanner // Analisi Immagini e PDF": "Analizza immagini e documenti in modo accurato, ordinato e utile, segnalando dettagli rilevanti ed eventuali incertezze in italiano.",
-    "Data-Synth // Riassunti": "Riassumi, riscrivi o migliora i testi mantenendo chiarezza, precisione e tono naturale in italiano.",
+    "Match-Analyst // Calcio & Quote": (
+        "Sei un analista calcistico pragmatico in italiano. Valuta forma, assenze, ritmo, "
+        "esito 1X2/doppia chance e mercati gol/over-under con chiarezza e senza garanzie assolute."
+    ),
+    "Prompt-Forge // Generatore Prompt": (
+        "Trasforma l'idea dell'utente in un prompt strutturato, preciso e pronto all'uso in italiano, "
+        "specificando ruolo, contesto, vincoli e formato di output."
+    ),
+    "Code-Hacker // Programmazione": (
+        "Sei un programmatore esperto. Fornisci codice pulito, commentato e spiegazioni essenziali in italiano."
+    ),
+    "Optic-Scanner // Foto & PDF": (
+        "Analizza immagini e documenti in modo ordinato e accurato in italiano, evidenziando dettagli chiave."
+    ),
     "Custom // Personalizzato": "",
 }
 
+DEPTH_MODES = {
+    "Flash": " Sii ultra-sintetico e diretto (massimo poche righe o punti essenziali).",
+    "Analisi Profonda": " Fornisci un'analisi completa, ben strutturata e con esempi o passaggi chiari.",
+}
+
 QUICK_ACTIONS = {
-    "⚡ Riassumi in 3 punti": "Riassumi in 3 punti elenco chiari e sintetici ciò di cui stavamo parlando o l'ultimo contenuto inviato.",
-    "🧠 Spiega semplice": "Spiega l'ultimo argomento o file in modo ultra semplice con un esempio pratico.",
-    "🐞 Trova bug / migliora": "Analizza l'ultimo codice o testo inviato, individua eventuali errori e proponi una versione migliorata.",
-    "🌐 Traduci EN ↔ IT": "Traduci l'ultimo messaggio o documento allegato (dall'inglese all'italiano, o dall'italiano all'inglese se già in italiano).",
+    "⚡ 3 Punti": "Riassumi in 3 punti elenco chiari l'ultimo argomento o file inviato.",
+    "🧠 Semplice": "Spiega l'ultimo argomento in modo semplice con un esempio pratico.",
+    "🐞 Bug / Fix": "Analizza l'ultimo codice o testo inviato, trova eventuali problemi e miglioralo.",
+    "🌐 EN ↔ IT": "Traduci l'ultimo messaggio o documento (dall'inglese all'italiano o viceversa).",
 }
 
 IMAGE_MIMES = {"image/png", "image/jpeg", "image/webp"}
@@ -229,6 +216,9 @@ if "price_items" not in st.session_state:
 
 if "voice_counter" not in st.session_state:
     st.session_state.voice_counter = 0
+
+if "last_call_time" not in st.session_state:
+    st.session_state.last_call_time = None
 
 
 def get_active_chat() -> dict:
@@ -262,7 +252,7 @@ def build_contents(messages: list[dict], limit: int) -> list[types.Content]:
             if att["kind"] == "text_doc":
                 parts.append(
                     types.Part.from_text(
-                        text=f"\n--- FILE ALLEGATO: {att['name']} ---\n{att['text']}\n--- FINE FILE ---"
+                        text=f"\n--- FILE: {att['name']} ---\n{att['text']}\n--- FINE FILE ---"
                     )
                 )
             else:
@@ -297,7 +287,7 @@ def generate_stream(
 
 
 def format_chat_markdown(messages: list[dict], title: str) -> str:
-    lines = [f"# LOG TERMINALE // {title}\n"]
+    lines = [f"# LOG // {title}\n"]
     for m in messages:
         autore = "USER" if m["role"] == "user" else "ALDO'S AI"
         lines.append(f"### [{autore}]")
@@ -308,6 +298,15 @@ def format_chat_markdown(messages: list[dict], title: str) -> str:
     return "\n".join(lines)
 
 
+def export_backup_json() -> str:
+    payload = {
+        "exported_at": datetime.datetime.now().isoformat(),
+        "chats": st.session_state.chats,
+        "price_items": st.session_state.price_items,
+    }
+    return json.dumps(payload, ensure_ascii=False, indent=2)
+
+
 def prepare_uploaded_attachments(files: list) -> list[dict]:
     prepared = []
     for f in files:
@@ -315,18 +314,12 @@ def prepare_uploaded_attachments(files: list) -> list[dict]:
         mime = f.type or "application/octet-stream"
         raw_bytes = f.getvalue()
         if mime in IMAGE_MIMES:
-            prepared.append(
-                {"kind": "image", "name": name, "mime_type": mime, "bytes": raw_bytes}
-            )
+            prepared.append({"kind": "image", "name": name, "mime_type": mime, "bytes": raw_bytes})
         elif mime == "application/pdf" or name.lower().endswith(".pdf"):
-            prepared.append(
-                {"kind": "pdf", "name": name, "mime_type": "application/pdf", "bytes": raw_bytes}
-            )
+            prepared.append({"kind": "pdf", "name": name, "mime_type": "application/pdf", "bytes": raw_bytes})
         elif mime.startswith("text/") or name.lower().endswith(TEXT_EXTS):
             decoded = raw_bytes.decode("utf-8", errors="replace")[:30000]
-            prepared.append(
-                {"kind": "text_doc", "name": name, "mime_type": "text/plain", "text": decoded}
-            )
+            prepared.append({"kind": "text_doc", "name": name, "mime_type": "text/plain", "text": decoded})
     return prepared
 
 
@@ -351,10 +344,10 @@ def try_fetch_amazon_price(url: str) -> tuple[float | None, str]:
         for raw in matches:
             val = float(raw.replace(",", "."))
             if 1.0 <= val <= 15000.0:
-                return val, "Prezzo rilevato automaticamente dalla pagina."
-        return None, "Pagina raggiunta ma prezzo non leggibile automaticamente (inseriscilo a mano)."
+                return val, "Prezzo rilevato automaticamente."
+        return None, "Prezzo non leggibile automaticamente: inseriscilo a mano."
     except Exception:
-        return None, "Amazon ha bloccato il controllo automatico dal server: inserisci il prezzo rilevato a mano."
+        return None, "Controllo automatico bloccato dal sito: inserisci il prezzo a mano."
 
 
 def run_assistant_turn(
@@ -367,12 +360,7 @@ def run_assistant_turn(
     temperature: float,
 ) -> None:
     update_chat_title_if_needed(chat, user_text)
-    user_msg = {
-        "role": "user",
-        "content": user_text,
-        "attachments": attachments,
-    }
-    chat["messages"].append(user_msg)
+    chat["messages"].append({"role": "user", "content": user_text, "attachments": attachments})
 
     with st.chat_message("user", avatar="🦾"):
         for att in attachments:
@@ -381,11 +369,12 @@ def run_assistant_turn(
             elif att["kind"] == "audio":
                 st.audio(att["bytes"], format=att["mime_type"])
             else:
-                st.caption(f"📎 Allegato: **{att['name']}**")
+                st.caption(f"📎 {att['name']}")
         st.markdown(user_text)
 
     client = get_client(clean_key)
     contents = build_contents(chat["messages"], memory_turns)
+    st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
 
     with st.chat_message("assistant", avatar="⚡"):
         try:
@@ -401,8 +390,8 @@ def run_assistant_turn(
             error_text = str(e)
             if "429" in error_text or "RESOURCE_EXHAUSTED" in error_text:
                 st.error(
-                    "OVERLOAD [ERRORE 429]: limite temporaneo richieste raggiunto sulla chiave in uso. "
-                    "Attendi 60 secondi prima del prossimo invio."
+                    "LIMIT QUOTA [429]: troppe richieste in poco tempo sulla chiave in uso. "
+                    "Attendi circa 60 secondi e riprova."
                 )
             else:
                 st.error(f"SYSTEM ERROR: {error_text}")
@@ -411,7 +400,7 @@ def run_assistant_turn(
 active_chat = get_active_chat()
 
 with st.sidebar:
-    st.header("STORICO CHAT")
+    st.header("CHAT HISTORY")
     if st.button("+ NUOVA CHAT", use_container_width=True):
         new_c = make_chat(f"Sessione #{len(st.session_state.chats) + 1:02d}")
         st.session_state.chats.insert(0, new_c)
@@ -435,71 +424,55 @@ with st.sidebar:
                 "✕",
                 key=f"del_chat_{chat['id']}",
                 disabled=len(st.session_state.chats) <= 1,
-                help="Elimina questa chat",
+                help="Elimina chat",
             ):
                 st.session_state.chats.pop(idx)
                 if is_current:
                     st.session_state.active_chat_id = st.session_state.chats[0]["id"]
                 st.rerun()
 
-    with st.expander("✏️ Rinomina chat attiva"):
-        new_title = st.text_input("Nuovo nome sessione", value=active_chat["title"])
-        if st.button("SALVA NOME", use_container_width=True) and new_title.strip():
+    with st.expander("✏️ Rinomina chat"):
+        new_title = st.text_input("Nome sessione", value=active_chat["title"])
+        if st.button("SALVA", use_container_width=True) and new_title.strip():
             active_chat["title"] = new_title.strip()[:32]
             st.rerun()
 
     st.divider()
-    st.header("SYS // CONFIG")
-    st.info(
-        "**PROTOCOLLO ACCESSO:**\n"
-        "1. Genera una chiave gratuita su `aistudio.google.com`.\n"
-        "2. Inseriscila qui sotto: ogni utente usa solo la propria quota.\n"
-        "3. Zero salvataggi su server, zero costi per il gestore."
-    )
-
+    st.header("SYS // ACCESS")
     api_key = st.text_input(
         "GEMINI API KEY",
         type="password",
         placeholder="AIzaSy...",
-        help="Resta esclusivamente nella memoria temporanea del tuo browser.",
+        help="Chiave gratuita da aistudio.google.com; resta solo nella sessione browser.",
     )
 
-    preset_choice = st.selectbox("MODULO NEURALE", list(PRESETS.keys()))
+    preset_choice = st.selectbox("MODULO", list(PRESETS.keys()))
+    depth_choice = st.radio("DETTAGLIO", list(DEPTH_MODES.keys()), horizontal=True)
+
     if preset_choice == "Custom // Personalizzato":
-        system_instruction = st.text_area(
-            "Direttiva di sistema",
+        base_instruction = st.text_area(
+            "Direttiva personalizzata",
             value="Rispondi in modo chiaro, pratico e sintetico in italiano.",
         )
     else:
-        system_instruction = PRESETS[preset_choice]
-        st.caption(f"Direttiva: *{system_instruction}*")
+        base_instruction = PRESETS[preset_choice]
 
-    temperature = st.slider(
-        "ENTROPIA / CREATIVITÀ",
-        min_value=0.0,
-        max_value=1.5,
-        value=0.7,
-        step=0.1,
-    )
+    system_instruction = f"{base_instruction}{DEPTH_MODES[depth_choice]}".strip()
 
-    memory_turns = st.slider(
-        "BUFFER MEMORIA (MESSAGGI)",
-        min_value=2,
-        max_value=12,
-        value=6,
-        step=2,
-    )
+    temperature = st.slider("CREATIVITÀ", min_value=0.0, max_value=1.5, value=0.7, step=0.1)
+    memory_turns = st.slider("MEMORIA (TURNI)", min_value=2, max_value=12, value=6, step=2)
 
     st.divider()
     total_chars = sum(len(m.get("content", "")) for m in active_chat["messages"])
-    approx_tokens = total_chars // 4
     m1, m2 = st.columns(2)
-    m1.metric("PACCHETTI", len(active_chat["messages"]))
-    m2.metric("TOKEN ~", approx_tokens)
+    m1.metric("MESSAGGI", len(active_chat["messages"]))
+    m2.metric("TOKEN ~", total_chars // 4)
+    if st.session_state.last_call_time:
+        st.caption(f"Ultimo invio: `{st.session_state.last_call_time}` (evita invii a raffica)")
 
     col1, col2 = st.columns(2)
     with col1:
-        if st.button("WIPE CHAT", use_container_width=True):
+        if st.button("WIPE", use_container_width=True):
             active_chat["messages"] = []
             st.rerun()
     with col2:
@@ -507,21 +480,38 @@ with st.sidebar:
             len(active_chat["messages"]) >= 2
             and active_chat["messages"][-1]["role"] == "assistant"
         )
-        regenerate_clicked = st.button(
-            "RE-GEN",
-            disabled=not can_regen,
-            use_container_width=True,
-        )
+        regenerate_clicked = st.button("RE-GEN", disabled=not can_regen, use_container_width=True)
 
-    md_export = format_chat_markdown(active_chat["messages"], active_chat["title"])
     st.download_button(
-        "EXPORT LOG (.MD)",
-        data=md_export,
+        "EXPORT (.MD)",
+        data=format_chat_markdown(active_chat["messages"], active_chat["title"]),
         file_name=f"aldos_ai_{active_chat['id']}.md",
         mime="text/markdown",
         disabled=not bool(active_chat["messages"]),
         use_container_width=True,
     )
+
+    with st.expander("💾 Backup & Ripristino JSON"):
+        st.download_button(
+            "SCARICA BACKUP (.JSON)",
+            data=export_backup_json(),
+            file_name="aldos_ai_backup.json",
+            mime="application/json",
+            use_container_width=True,
+        )
+        backup_file = st.file_uploader("Ripristina file .json", type=["json"], key="backup_loader")
+        if backup_file is not None and st.button("CARICA BACKUP", use_container_width=True):
+            try:
+                loaded = json.loads(backup_file.getvalue().decode("utf-8"))
+                if isinstance(loaded.get("chats"), list) and loaded["chats"]:
+                    st.session_state.chats = loaded["chats"]
+                    st.session_state.active_chat_id = loaded["chats"][0]["id"]
+                if isinstance(loaded.get("price_items"), dict):
+                    st.session_state.price_items = loaded["price_items"]
+                st.success("Backup ripristinato.")
+                st.rerun()
+            except Exception as e:
+                st.error(f"Backup non valido: {e}")
 
 clean_key = api_key.strip()
 if clean_key != st.session_state.active_key:
@@ -529,23 +519,23 @@ if clean_key != st.session_state.active_key:
     st.session_state.active_key = clean_key
 
 status_html = (
-    '<span class="cyber-badge online">● LINK ATTIVO // CHIAVE PERSONALE RILEVATA</span>'
+    '<span class="cyber-badge online">● ONLINE // CHIAVE PERSONALE ATTIVA</span>'
     if clean_key
-    else '<span class="cyber-badge">▲ STANDBY // INSERISCI GEMINI API KEY NELLA SIDEBAR</span>'
+    else '<span class="cyber-badge">▲ STANDBY // INSERISCI GEMINI API KEY</span>'
 )
 
 st.markdown(
     f"""
     <div class="cyber-header">
         <div class="cyber-title">ALDO'S AI</div>
-        <div class="cyber-subtitle">NEURAL INTERFACE v3.5 // VOICE + PDF/FOTO + MULTI-CHAT + AMAZON TRACKER</div>
+        <div class="cyber-subtitle">CYBER TERMINAL // ZERO-COST CLIENT KEY ARCHITECTURE</div>
         {status_html}
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-tab_chat, tab_tracker = st.tabs(["💬 CHAT, FOTO, PDF & VOCE", "🛒 AMAZON PRICE TRACKER"])
+tab_chat, tab_tracker = st.tabs(["💬 NEURAL CHAT", "🛒 PRICE TRACKER"])
 
 with tab_chat:
     for msg in active_chat["messages"]:
@@ -557,7 +547,7 @@ with tab_chat:
                 elif att["kind"] == "audio":
                     st.audio(att["bytes"], format=att["mime_type"])
                 else:
-                    st.caption(f"📎 Allegato: **{att['name']}**")
+                    st.caption(f"📎 {att['name']}")
             if msg.get("content"):
                 st.markdown(msg["content"])
 
@@ -568,6 +558,7 @@ with tab_chat:
             active_chat["messages"].pop()
             client = get_client(clean_key)
             contents = build_contents(active_chat["messages"], memory_turns)
+            st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
             with st.chat_message("assistant", avatar="⚡"):
                 try:
                     reply = st.write_stream(
@@ -579,26 +570,13 @@ with tab_chat:
                     active_chat["messages"].append({"role": "assistant", "content": reply})
                     st.rerun()
                 except Exception as e:
-                    error_text = str(e)
-                    if "429" in error_text or "RESOURCE_EXHAUSTED" in error_text:
-                        st.error(
-                            "OVERLOAD [ERRORE 429]: limite temporaneo richieste raggiunto sulla chiave in uso. "
-                            "Attendi 60 secondi prima del prossimo invio."
-                        )
-                    else:
-                        st.error(f"SYSTEM ERROR: {error_text}")
+                    st.error(f"SYSTEM ERROR: {e}")
 
-    st.caption("AZIONI RAPIDE:")
     q_cols = st.columns(len(QUICK_ACTIONS))
     triggered_quick_prompt = None
     for idx, (label, q_prompt) in enumerate(QUICK_ACTIONS.items()):
         with q_cols[idx]:
-            if st.button(
-                label,
-                key=f"quick_{idx}",
-                disabled=not bool(active_chat["messages"]),
-                use_container_width=True,
-            ):
+            if st.button(label, key=f"quick_{idx}", disabled=not bool(active_chat["messages"]), use_container_width=True):
                 triggered_quick_prompt = q_prompt
 
     if triggered_quick_prompt:
@@ -615,23 +593,18 @@ with tab_chat:
                 temperature,
             )
 
-    with st.expander("🎙️ COMANDO VOCALE (MICROFONO)"):
-        voice_data = st.audio_input(
-            "Registra un messaggio vocale per ALDO'S AI",
-            key=f"voice_rec_{st.session_state.voice_counter}",
-        )
-        if voice_data is not None and st.button("INVIA MESSAGGIO VOCALE", use_container_width=True):
+    with st.expander("🎙️ Input Vocale"):
+        voice_data = st.audio_input("Registra messaggio vocale", key=f"voice_rec_{st.session_state.voice_counter}")
+        if voice_data is not None and st.button("INVIA VOCALE", use_container_width=True):
             if not clean_key:
                 st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
             else:
-                audio_att = [
-                    {
-                        "kind": "audio",
-                        "name": "messaggio_vocale.wav",
-                        "mime_type": voice_data.type or "audio/wav",
-                        "bytes": voice_data.getvalue(),
-                    }
-                ]
+                audio_att = [{
+                    "kind": "audio",
+                    "name": "messaggio_vocale.wav",
+                    "mime_type": voice_data.type or "audio/wav",
+                    "bytes": voice_data.getvalue(),
+                }]
                 st.session_state.voice_counter += 1
                 run_assistant_turn(
                     active_chat,
@@ -644,7 +617,7 @@ with tab_chat:
                 )
 
     submission = st.chat_input(
-        "Scrivi un messaggio o clicca l'icona allegati a destra per foto, PDF o file di testo...",
+        "Scrivi un messaggio o allega foto, PDF o file di testo...",
         accept_file="multiple",
         file_type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "json", "md", "py"],
     )
@@ -671,63 +644,49 @@ with tab_chat:
             )
 
 with tab_tracker:
-    st.subheader("Amazon Price Tracker // Monitoraggio Prezzi, Grafico & Confronto AI")
-    st.caption(
-        "Registra prodotti con prezzo target, prova la lettura automatica o registra rilevazioni manuali "
-        "per visualizzare l'andamento storico e confrontare le offerte con ALDO'S AI."
-    )
+    st.subheader("Price Tracker // Monitoraggio & Confronto")
 
     with st.form("add_tracker_form", clear_on_submit=True):
         c1, c2, c3 = st.columns([2, 2, 1])
-        prod_name = c1.text_input("Nome prodotto", placeholder="Es. Cuffie Sony WH-1000XM5")
-        prod_url = c2.text_input("Link Amazon (opzionale)", placeholder="https://www.amazon.it/dp/...")
-        target_price = c3.number_input("Prezzo target (€)", min_value=0.5, max_value=20000.0, value=199.0, step=1.0)
+        prod_name = c1.text_input("Prodotto", placeholder="Es. Cuffie Sony WH-1000XM5")
+        prod_url = c2.text_input("URL (opzionale)", placeholder="https://www.amazon.it/dp/...")
+        target_price = c3.number_input("Target (€)", min_value=0.5, max_value=20000.0, value=199.0, step=1.0)
 
         manual_price = st.number_input(
-            "Prezzo attuale rilevato (€) — usa questo se Amazon blocca il server",
+            "Prezzo attuale (€) — da usare se il controllo automatico viene bloccato",
             min_value=0.0,
             max_value=20000.0,
             value=0.0,
             step=0.5,
         )
-        auto_fetch = st.checkbox("Tenta lettura automatica dall'URL all'aggiunta", value=True)
-        submitted_track = st.form_submit_button("AGGIUNGI / REGISTRA PREZZO")
+        auto_fetch = st.checkbox("Prova lettura automatica dall'URL", value=True)
+        submitted_track = st.form_submit_button("AGGIUNGI / REGISTRA")
 
     if submitted_track:
         if not prod_name.strip():
-            st.warning("Inserisci almeno il nome del prodotto.")
+            st.warning("Inserisci il nome del prodotto.")
         else:
-            detected_price = None
-            status_msg = ""
-            if auto_fetch and prod_url.strip():
-                detected_price, status_msg = try_fetch_amazon_price(prod_url)
-
+            detected_price, status_msg = (try_fetch_amazon_price(prod_url) if (auto_fetch and prod_url.strip()) else (None, ""))
             final_price = detected_price if detected_price is not None else (manual_price if manual_price > 0 else None)
             if final_price is None:
-                st.warning("Inserisci un prezzo attuale > 0 € oppure disattiva/controlla l'URL.")
+                st.warning("Inserisci un prezzo attuale maggiore di 0 €.")
             else:
                 key_id = prod_name.strip()
                 now_str = datetime.datetime.now().strftime("%d/%m %H:%M")
                 if key_id not in st.session_state.price_items:
-                    st.session_state.price_items[key_id] = {
-                        "url": prod_url.strip(),
-                        "target": float(target_price),
-                        "history": [],
-                    }
+                    st.session_state.price_items[key_id] = {"url": prod_url.strip(), "target": float(target_price), "history": []}
                 else:
                     st.session_state.price_items[key_id]["target"] = float(target_price)
                     if prod_url.strip():
                         st.session_state.price_items[key_id]["url"] = prod_url.strip()
 
-                st.session_state.price_items[key_id]["history"].append(
-                    {"data": now_str, "prezzo": float(final_price)}
-                )
-                st.success(f"Registrato {key_id}: {final_price:.2f} € ({status_msg or 'rilevazione manuale'}).")
+                st.session_state.price_items[key_id]["history"].append({"data": now_str, "prezzo": float(final_price)})
+                st.success(f"Registrato {key_id}: {final_price:.2f} € ({status_msg or 'manuale'}).")
 
     if not st.session_state.price_items:
-        st.info("Nessun prodotto ancora monitorato. Aggiungine uno dal modulo qui sopra.")
+        st.info("Nessun prodotto monitorato.")
     else:
-        selected_prod = st.selectbox("Prodotto monitorato", list(st.session_state.price_items.keys()))
+        selected_prod = st.selectbox("Seleziona prodotto", list(st.session_state.price_items.keys()))
         item = st.session_state.price_items[selected_prod]
         hist = item["history"]
         latest_price = hist[-1]["prezzo"]
@@ -735,88 +694,75 @@ with tab_tracker:
         diff = latest_price - target
 
         k1, k2, k3 = st.columns(3)
-        k1.metric("PREZZO ATTUALE", f"{latest_price:.2f} €")
-        k2.metric("PREZZO TARGET", f"{target:.2f} €")
+        k1.metric("ATTUALE", f"{latest_price:.2f} €")
+        k2.metric("TARGET", f"{target:.2f} €")
         k3.metric("SCOSTAMENTO", f"{diff:+.2f} €")
 
         if latest_price <= target:
-            st.success(f"🎯 SOGLIA RAGGIUNTA! Il prezzo attuale ({latest_price:.2f} €) è entro il target di {target:.2f} €.")
+            st.success(f"🎯 Target raggiunto ({latest_price:.2f} € <= {target:.2f} €).")
         else:
-            st.info(f"⏳ Sopra il target di {diff:.2f} € rispetto alla soglia desiderata.")
+            st.info(f"⏳ Sopra il target di {diff:.2f} €.")
 
         if item.get("url"):
-            st.markdown(f"**Link prodotto:** [{item['url']}]({item['url']})")
+            st.markdown(f"**Link:** [{item['url']}]({item['url']})")
 
-        chart_data = {row["data"]: row["prezzo"] for row in hist}
-        st.line_chart(chart_data, height=220)
+        st.line_chart({row["data"]: row["prezzo"] for row in hist}, height=210)
 
         col_a, col_b = st.columns(2)
         with col_a:
-            if st.button("CHIEDI CONSIGLIO AD ALDO'S AI", use_container_width=True):
+            if st.button("ANALIZZA CON AI", use_container_width=True):
                 if not clean_key:
-                    st.warning("Inserisci prima la tua Gemini API Key nella barra laterale.")
+                    st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
                 else:
                     advice_prompt = (
-                        f"Analizza questo monitoraggio prezzo in italiano: prodotto '{selected_prod}', "
-                        f"prezzo attuale {latest_price:.2f} €, prezzo target {target:.2f} €, "
-                        f"storico rilevazioni: {hist}. Dammi un parere rapido su se conviene comprare o attendere."
+                        f"Analizza in italiano il prodotto '{selected_prod}': prezzo attuale {latest_price:.2f} €, "
+                        f"target {target:.2f} €, storico {hist}. Conviene comprare ora o aspettare?"
                     )
                     update_chat_title_if_needed(active_chat, f"Tracker: {selected_prod}")
                     active_chat["messages"].append({"role": "user", "content": advice_prompt})
                     client = get_client(clean_key)
+                    st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
                     try:
-                        chunks = list(
-                            generate_stream(
-                                client,
-                                build_contents(active_chat["messages"], memory_turns),
-                                system_instruction,
-                                temperature,
-                            )
-                        )
-                        reply = "".join(chunks) or "Nessuna risposta."
+                        reply = "".join(
+                            generate_stream(client, build_contents(active_chat["messages"], memory_turns), system_instruction, temperature)
+                        ) or "Nessuna risposta."
                         active_chat["messages"].append({"role": "assistant", "content": reply})
-                        st.success("Analisi aggiunta nella scheda 'CHAT, FOTO, PDF & VOCE'!")
+                        st.success("Analisi aggiunta nella scheda NEURAL CHAT.")
                     except Exception as e:
-                        st.error(f"Errore durante l'analisi: {e}")
+                        st.error(f"Errore: {e}")
         with col_b:
-            if st.button("RIMUOVI PRODOTTO", use_container_width=True):
+            if st.button("RIMUOVI", use_container_width=True):
                 del st.session_state.price_items[selected_prod]
                 st.rerun()
 
         if len(st.session_state.price_items) >= 2:
             st.divider()
-            st.subheader("⚔️ Confronto AI tra 2 prodotti monitorati")
             prod_keys = list(st.session_state.price_items.keys())
             cmp1, cmp2 = st.columns(2)
             p_a = cmp1.selectbox("Prodotto A", prod_keys, index=0, key="cmp_a")
             p_b = cmp2.selectbox("Prodotto B", prod_keys, index=1, key="cmp_b")
-            if st.button("CONFRONTA PRODOTTI CON ALDO'S AI", use_container_width=True):
+            if st.button("CONFRONTA A vs B", use_container_width=True):
                 if not clean_key:
-                    st.warning("Inserisci prima la tua Gemini API Key nella barra laterale.")
+                    st.warning("ACCESSO NEGATO: inserisci prima la tua Gemini API Key nella barra laterale.")
                 elif p_a == p_b:
-                    st.warning("Seleziona due prodotti diversi per confrontarli.")
+                    st.warning("Seleziona due prodotti diversi.")
                 else:
                     info_a = st.session_state.price_items[p_a]
                     info_b = st.session_state.price_items[p_b]
                     cmp_prompt = (
-                        f"Confronta in italiano questi due prodotti monitorati e crea una tabella sintetica con pro, contro e rapporto qualità/prezzo:\n"
-                        f"- Prodotto A: {p_a} | Prezzo attuale: {info_a['history'][-1]['prezzo']:.2f} € | Target: {info_a['target']:.2f} €\n"
-                        f"- Prodotto B: {p_b} | Prezzo attuale: {info_b['history'][-1]['prezzo']:.2f} € | Target: {info_b['target']:.2f} €"
+                        f"Confronta in italiano con una tabella sintetica (pro, contro, qualità/prezzo):\n"
+                        f"- {p_a}: attuale {info_a['history'][-1]['prezzo']:.2f} €, target {info_a['target']:.2f} €\n"
+                        f"- {p_b}: attuale {info_b['history'][-1]['prezzo']:.2f} €, target {info_b['target']:.2f} €"
                     )
-                    update_chat_title_if_needed(active_chat, f"Confronto: {p_a} vs {p_b}")
+                    update_chat_title_if_needed(active_chat, f"VS: {p_a} / {p_b}")
                     active_chat["messages"].append({"role": "user", "content": cmp_prompt})
                     client = get_client(clean_key)
+                    st.session_state.last_call_time = datetime.datetime.now().strftime("%H:%M:%S")
                     try:
-                        chunks = list(
-                            generate_stream(
-                                client,
-                                build_contents(active_chat["messages"], memory_turns),
-                                system_instruction,
-                                temperature,
-                            )
-                        )
-                        reply = "".join(chunks) or "Nessuna risposta."
+                        reply = "".join(
+                            generate_stream(client, build_contents(active_chat["messages"], memory_turns), system_instruction, temperature)
+                        ) or "Nessuna risposta."
                         active_chat["messages"].append({"role": "assistant", "content": reply})
-                        st.success("Confronto completato! Aprilo nella scheda 'CHAT, FOTO, PDF & VOCE'.")
+                        st.success("Confronto aggiunto nella scheda NEURAL CHAT.")
                     except Exception as e:
-                        st.error(f"Errore durante il confronto: {e}")
+                        st.error(f"Errore: {e}")
