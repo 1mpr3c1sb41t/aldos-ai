@@ -161,6 +161,18 @@ div[data-testid="stMetricValue"] {
 st.markdown(CYBERPUNK_CSS, unsafe_allow_html=True)
 
 PRESETS = {
+    "STEM-Tutor // Matematica & Fisica": (
+        "Sei un tutor rigoroso ed esperto di matematica e fisica in italiano. "
+        "Risolvi i problemi passo dopo passo mostrando sempre: 1) Dati e incognite con unità del SI, "
+        "2) Leggi/formule applicate in LaTeX ($...$ e $$...$$), 3) Calcoli intermedi chiari, "
+        "4) Risultato finale con unità di misura e controllo di coerenza/ordine di grandezza. "
+        "Se manca un dato o l'immagine è ambigua, indica chiaramente le ipotesi assunte."
+    ),
+    "Study-Coach // Tutte le Materie": (
+        "Sei un tutor scolastico completo per tutte le materie (matematica, fisica, italiano, storia, "
+        "filosofia, scienze, lingue, diritto ed economia) in italiano. Spiega in modo chiaro, ordinato "
+        "e adatto al livello richiesto, con schemi riassuntivi e domande chiave per ripassare."
+    ),
     "Netrunner // Generale": "Rispondi in modo chiaro, pratico e sintetico in italiano.",
     "Match-Analyst // Calcio & Quote": (
         "Sei un analista calcistico pragmatico in italiano. Valuta forma, assenze, ritmo, "
@@ -180,15 +192,27 @@ PRESETS = {
 }
 
 DEPTH_MODES = {
-    "Flash": " Sii ultra-sintetico e diretto (massimo poche righe o punti essenziali).",
-    "Analisi Profonda": " Fornisci un'analisi completa, ben strutturata e con esempi o passaggi chiari.",
+    "Flash": " Sii ultra-sintetico e diretto, senza giri di parole inutili.",
+    "Analisi Profonda": " Fornisci una spiegazione completa, ben strutturata, con passaggi dettagliati ed esempi.",
 }
 
 QUICK_ACTIONS = {
-    "⚡ 3 Punti": "Riassumi in 3 punti elenco chiari l'ultimo argomento o file inviato.",
-    "🧠 Semplice": "Spiega l'ultimo argomento in modo semplice con un esempio pratico.",
-    "🐞 Bug / Fix": "Analizza l'ultimo codice o testo inviato, trova eventuali problemi e miglioralo.",
-    "🌐 EN ↔ IT": "Traduci l'ultimo messaggio o documento (dall'inglese all'italiano o viceversa).",
+    "📐 Passaggi & Formula": (
+        "Risolvi o spiega l'ultimo problema/argomento mostrando formule in LaTeX, "
+        "tutti i passaggi intermedi e il risultato finale verificato."
+    ),
+    "📝 Esercizio Simile": (
+        "Crea un esercizio simile a quello appena trattato (di difficoltà equivalente) con soluzione "
+        "passo passo in fondo."
+    ),
+    "🗺️ Schema / Mappa": (
+        "Crea uno schema riassuntivo chiaro e ordinato dei concetti e delle formule/date chiave "
+        "dell'ultimo argomento o file."
+    ),
+    "🔍 Controlla Errori": (
+        "Controlla l'ultimo svolgimento, testo o foto inviata: individua eventuali errori di calcolo, "
+        "concetto o unità di misura e mostra la correzione."
+    ),
 }
 
 IMAGE_MIMES = {"image/png", "image/jpeg", "image/webp"}
@@ -431,7 +455,7 @@ with st.sidebar:
                     st.session_state.active_chat_id = st.session_state.chats[0]["id"]
                 st.rerun()
 
-    with st.expander("✏️ Rinomina chat"):
+    with st.expander("Rinomina chat"):
         new_title = st.text_input("Nome sessione", value=active_chat["title"])
         if st.button("SALVA", use_container_width=True) and new_title.strip():
             active_chat["title"] = new_title.strip()[:32]
@@ -459,7 +483,7 @@ with st.sidebar:
 
     system_instruction = f"{base_instruction}{DEPTH_MODES[depth_choice]}".strip()
 
-    temperature = st.slider("CREATIVITÀ", min_value=0.0, max_value=1.5, value=0.7, step=0.1)
+    temperature = st.slider("CREATIVITÀ", min_value=0.0, max_value=1.5, value=0.3, step=0.1)
     memory_turns = st.slider("MEMORIA (TURNI)", min_value=2, max_value=12, value=6, step=2)
 
     st.divider()
@@ -468,7 +492,7 @@ with st.sidebar:
     m1.metric("MESSAGGI", len(active_chat["messages"]))
     m2.metric("TOKEN ~", total_chars // 4)
     if st.session_state.last_call_time:
-        st.caption(f"Ultimo invio: `{st.session_state.last_call_time}` (evita invii a raffica)")
+        st.caption(f"Ultimo invio: `{st.session_state.last_call_time}`")
 
     col1, col2 = st.columns(2)
     with col1:
@@ -491,7 +515,7 @@ with st.sidebar:
         use_container_width=True,
     )
 
-    with st.expander("💾 Backup & Ripristino JSON"):
+    with st.expander("Backup & Ripristino JSON"):
         st.download_button(
             "SCARICA BACKUP (.JSON)",
             data=export_backup_json(),
@@ -528,14 +552,14 @@ st.markdown(
     f"""
     <div class="cyber-header">
         <div class="cyber-title">ALDO'S AI</div>
-        <div class="cyber-subtitle">CYBER TERMINAL // ZERO-COST CLIENT KEY ARCHITECTURE</div>
+        <div class="cyber-subtitle">CYBER TERMINAL // STEM & STUDY ENGINE + ZERO-COST CLIENT KEY</div>
         {status_html}
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-tab_chat, tab_tracker = st.tabs(["💬 NEURAL CHAT", "🛒 PRICE TRACKER"])
+tab_chat, tab_tracker = st.tabs(["NEURAL CHAT", "PRICE TRACKER"])
 
 with tab_chat:
     for msg in active_chat["messages"]:
@@ -593,7 +617,7 @@ with tab_chat:
                 temperature,
             )
 
-    with st.expander("🎙️ Input Vocale"):
+    with st.expander("Input Vocale"):
         voice_data = st.audio_input("Registra messaggio vocale", key=f"voice_rec_{st.session_state.voice_counter}")
         if voice_data is not None and st.button("INVIA VOCALE", use_container_width=True):
             if not clean_key:
@@ -617,7 +641,7 @@ with tab_chat:
                 )
 
     submission = st.chat_input(
-        "Scrivi un messaggio o allega foto, PDF o file di testo...",
+        "Scrivi un problema di matematica/fisica, una domanda scolastica o allega foto/PDF...",
         accept_file="multiple",
         file_type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "json", "md", "py"],
     )
@@ -632,7 +656,7 @@ with tab_chat:
             st.warning("Scrivi un messaggio oppure allega almeno un file.")
         else:
             prepared_atts = prepare_uploaded_attachments(attached_files)
-            effective_prompt = prompt_text or "Analizza i file allegati in dettaglio in italiano."
+            effective_prompt = prompt_text or "Analizza e risolvi in dettaglio ciò che è presente nei file allegati."
             run_assistant_turn(
                 active_chat,
                 effective_prompt,
@@ -699,9 +723,9 @@ with tab_tracker:
         k3.metric("SCOSTAMENTO", f"{diff:+.2f} €")
 
         if latest_price <= target:
-            st.success(f"🎯 Target raggiunto ({latest_price:.2f} € <= {target:.2f} €).")
+            st.success(f"Target raggiunto ({latest_price:.2f} € <= {target:.2f} €).")
         else:
-            st.info(f"⏳ Sopra il target di {diff:.2f} €.")
+            st.info(f"Sopra il target di {diff:.2f} €.")
 
         if item.get("url"):
             st.markdown(f"**Link:** [{item['url']}]({item['url']})")
