@@ -7,13 +7,86 @@ import re
 import time
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from zoneinfo import ZoneInfo
 import streamlit as st
+import streamlit.components.v1 as components
 from google import genai
 from google.genai import types
 
+
+def render_live_clock(tz_name: str, label: str = "🕒 Ora", height: int = 34, clock_id: str | None = None) -> None:
+    resolved_tz = (tz_name or "Europe/Rome").strip()
+    safe_tz = json.dumps(resolved_tz)
+    safe_label = html.escape(label)
+    dom_id = re.sub(r"[^a-zA-Z0-9_-]", "_", clock_id or f"live-clock-{resolved_tz}")
+    components.html(
+        f"""
+        <div style="
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-size: 0.76rem;
+            font-weight: 500;
+            color: #8ab4f8;
+            background-color: #282a2c;
+            border: 1px solid #8ab4f8;
+            border-radius: 999px;
+            padding: 0.22rem 0.7rem;
+            line-height: 1.2;
+            white-space: nowrap;
+        ">
+            <span>{safe_label}:</span>
+            <span id="{dom_id}">--/--/---- --:--:--</span>
+        </div>
+        <script>
+        (function() {{
+            const tz = {safe_tz};
+            const el = document.getElementById("{dom_id}");
+            function tick() {{
+                const now = new Date();
+                try {{
+                    const parts = new Intl.DateTimeFormat("it-IT", {{
+                        timeZone: tz,
+                        day: "2-digit",
+                        month: "2-digit",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        second: "2-digit",
+                        hour12: false
+                    }}).formatToParts(now);
+                    const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
+                    el.textContent = `${{map.day}}/${{map.month}}/${{map.year}} ${{map.hour}}:${{map.minute}}:${{map.second}}`;
+                }} catch (e) {{
+                    el.textContent = now.toLocaleString("it-IT");
+                }}
+            }}
+            tick();
+            setInterval(tick, 1000);
+        }})();
+        </script>
+        """,
+        height=height,
+    )
+
+
 BASE_DIR = Path(__file__).resolve().parent
+
+FAMOUS_APP_LINKS = [
+    ("Gemini Web", "https://gemini.google.com"),
+    ("ChatGPT", "https://chatgpt.com"),
+    ("Perplexity", "https://www.perplexity.ai"),
+    ("Grok", "https://grok.com"),
+    ("WhatsApp Web", "https://web.whatsapp.com"),
+    ("Google AI Studio", "https://aistudio.google.com"),
+    ("OpenRouter", "https://openrouter.ai"),
+    ("Groq Console", "https://console.groq.com"),
+    ("Hugging Face", "https://huggingface.co"),
+    ("GitHub", "https://github.com"),
+]
 
 COUNTRY_TIMEZONES = {
     "Italia": "Europe/Rome",
@@ -58,35 +131,25 @@ LANGUAGE_WIKI_CODES = {
 }
 
 IMAGE_MODELS = {
-    "Gemini 3.1 Flash-Lite Image (Veloce)": "gemini-3.1-flash-lite-image",
-    "Gemini Nano Banana 3 (Alta Qualità)": "gemini-nano-banana-3",
-    "Gemini 3.1 Flash Image (Bilanciato)": "gemini-3.1-flash-image",
+    "Gemini Image (Default / Fast)": "gemini-2.5-flash-image",
+    "Gemini Image (High Quality)": "gemini-3-pro-image-preview",
 }
 
 FREE_MODEL_FALLBACK_ORDER = [
-    "gemini-3.8-flash",
-    "gemini-3.6-flash",
-    "gemini-4-hydrogen",
-    "gemma-4-31b-it",
-    "gemma-4-26b-a4b-it",
-    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-pro",
 ]
 
 AI_MODELS = {
-    "Auto": "gemini-3.8-flash",
-    "Free // Gemini 3.8 Flash (Reasoning & Code)": "gemini-3.8-flash",
-    "Free // Gemini 4 Hydrogen (Fast)": "gemini-4-hydrogen",
-    "Free // Gemini 3.6 Flash (Balanced)": "gemini-3.6-flash",
-    "Free // Gemma 4 31B (Open Weight)": "gemma-4-31b-it",
-    "Free // Gemma 4 26B MoE (Open Weight)": "gemma-4-26b-a4b-it",
-    "Free // Gemini 3.5 Flash-Lite (Light)": "gemini-3.5-flash-lite",
-    "OpenRouter Free // openrouter/free": "openrouter:openrouter/free",
-    "OpenRouter Free // NVIDIA Nemotron 3 Ultra": "openrouter:nvidia/nemotron-3-ultra-free",
-    "OpenRouter Free // NVIDIA Nemotron 3.5 Super VL": "openrouter:nvidia/nemotron-3.5-super-vl-free",
-    "OpenRouter Free // NVIDIA Nemotron 3.5 Lightning": "openrouter:nvidia/nemotron-3.5-lightning-free",
-    "Groq Free // OpenAI GPT-OSS 120B": "groq:openai/gpt-oss-120b",
-    "Groq Free // OpenAI GPT-OSS 20B": "groq:openai/gpt-oss-20b",
-    "Groq Free // Qwen 3.8 27B": "groq:qwen/qwen3.8-27b",
+    "Auto (Gemini Free Tier)": "gemini-2.5-flash",
+    "Gemini Free // Flash (Balanced & Fast)": "gemini-2.5-flash",
+    "Gemini Free // Flash-Lite (Ultra Fast)": "gemini-2.5-flash-lite",
+    "Gemini Free // Pro (Deep Reasoning)": "gemini-2.5-pro",
+    "OpenRouter // openrouter/free": "openrouter:openrouter/free",
+    "OpenRouter // Custom :free Slug": "openrouter:custom",
+    "Groq // Custom Free Model Slug": "groq:custom",
+    "Local Free // Ollama / LM Studio": "local:default",
 }
 
 DEFAULT_HEADERS = {
@@ -97,6 +160,56 @@ DEFAULT_HEADERS = {
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "it-IT,it;q=0.9,en-US;q=0.8,en;q=0.7",
 }
+
+LIVE_SEARCH_TRIGGER_WORDS = (
+    "oggi", "adesso", "ora", "attuale", "attuali", "ultimo", "ultima", "ultimi", "ultime",
+    "quotazione", "prezzo", "prezzi", "risultato", "risultati", "classifica", "notizie",
+    "chi è", "chi sono", "dove si trova", "quando esce", "meteo", "borsa", "azioni",
+    "bitcoin", "oro", "euro", "dollaro", "serie a", "champions", "partita", "partite",
+    "presidente", "ministro", "legge", "decreto", "versione", "uscita", "rilascio",
+    "2025", "2026", "2027", "news", "latest", "current", "today", "price", "who is",
+)
+
+
+def _is_safe_url(url: str) -> bool:
+    if not url:
+        return False
+    parsed = urllib.parse.urlparse(url.strip())
+    return parsed.scheme in ("http", "https") and bool(parsed.netloc)
+
+
+def _normalize_intent_and_typos(text: str) -> str:
+    raw = (text or "").strip()
+    if not raw:
+        return ""
+    collapsed = " ".join(raw.split())
+    de_stretched = re.sub(r"([A-Za-zÀ-ÿ])\1{2,}", r"\1\1", collapsed)
+    if de_stretched != collapsed:
+        return (
+            f"{raw}\n\n"
+            f"[INTENT & TYPO DECODER]: L'utente ha scritto con possibili refusi o lettere ripetute. "
+            f"Interpretazione normalizzata: '{de_stretched}'. Comprendi l'intento reale senza correggere "
+            f"in modo pedante i refusi e rispondi in modo diretto, preciso e senza errori."
+        )
+    return raw
+
+
+def _should_trigger_web_search(user_text: str) -> bool:
+    clean = " ".join((user_text or "").strip().lower().split())
+    if not clean or len(clean) > 450:
+        return False
+    if "```" in clean or clean.startswith(("def ", "class ", "import ", "select ", "{", "[")):
+        return False
+    if any(w in clean for w in LIVE_SEARCH_TRIGGER_WORDS):
+        return True
+    if clean.endswith("?") and len(clean.split()) <= 14:
+        analytical_starts = (
+            "spiega", "come funziona", "perché", "calcola", "risolvi",
+            "traduci", "scrivi", "crea", "riassumi",
+        )
+        if not clean.startswith(analytical_starts):
+            return True
+    return False
 
 
 def _get_tz_name() -> str:
@@ -163,7 +276,9 @@ def _resolve_wiki_lang(language_choice: str, sample_text: str = "") -> str:
     return "it"
 
 
-def _http_get_text(url: str, timeout: int = 10) -> str:
+def _http_get_text(url: str, timeout: int = 4) -> str:
+    if not _is_safe_url(url):
+        raise ValueError("URL non valido o non sicuro.")
     req = urllib.request.Request(url, headers=DEFAULT_HEADERS)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         raw = resp.read()
@@ -171,16 +286,20 @@ def _http_get_text(url: str, timeout: int = 10) -> str:
         return raw.decode(encoding, errors="replace")
 
 
-def _http_get_json(url: str, extra_headers: dict | None = None) -> dict:
+def _http_get_json(url: str, extra_headers: dict | None = None, timeout: int = 4) -> dict:
+    if not _is_safe_url(url):
+        raise ValueError("URL non valido o non sicuro.")
     hdrs = {**DEFAULT_HEADERS, "Accept": "application/json"}
     if extra_headers:
         hdrs.update(extra_headers)
     req = urllib.request.Request(url, headers=hdrs)
-    with urllib.request.urlopen(req, timeout=10) as resp:
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8", errors="replace"))
 
 
-def _http_post_json(url: str, payload: dict, extra_headers: dict | None = None) -> dict:
+def _http_post_json(url: str, payload: dict, extra_headers: dict | None = None, timeout: int = 6) -> dict:
+    if not _is_safe_url(url):
+        raise ValueError("URL non valido o non sicuro.")
     hdrs = {
         **DEFAULT_HEADERS,
         "Accept": "application/json",
@@ -190,7 +309,7 @@ def _http_post_json(url: str, payload: dict, extra_headers: dict | None = None) 
         hdrs.update(extra_headers)
     body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(url, data=body, headers=hdrs, method="POST")
-    with urllib.request.urlopen(req, timeout=12) as resp:
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8", errors="replace"))
 
 
@@ -216,62 +335,65 @@ def _search_external_api(query: str, lang: str = "it") -> list[dict]:
     try:
         if provider == "Tavily" or api_key.startswith("tvly-"):
             data = _http_post_json(
-                "https://api.tavily.com/search",
+                "[https://api.tavily.com/search](https://api.tavily.com/search)",
                 {
                     "api_key": api_key,
                     "query": query,
                     "search_depth": "basic",
-                    "max_results": 5,
+                    "max_results": 4,
                     "include_answer": True,
                 },
+                timeout=5,
             )
             if data.get("answer"):
                 hits.append({
                     "title": "Sintesi Tavily",
                     "uri": "",
-                    "snippet": str(data["answer"])[:450],
+                    "snippet": str(data["answer"])[:400],
                 })
-            for item in (data.get("results") or [])[:5]:
+            for item in (data.get("results") or [])[:4]:
                 hits.append({
                     "title": (item.get("title") or "Fonte Web")[:100],
                     "uri": item.get("url") or "",
-                    "snippet": (item.get("content") or "")[:350],
+                    "snippet": (item.get("content") or "")[:300],
                 })
         elif provider == "Brave Search":
             q = urllib.parse.quote(query)
             data = _http_get_json(
-                f"https://api.search.brave.com/res/v1/web/search?q={q}&count=5",
+                f"[https://api.search.brave.com/res/v1/web/search?q=](https://api.search.brave.com/res/v1/web/search?q=){q}&count=4",
                 extra_headers={"X-Subscription-Token": api_key},
+                timeout=4,
             )
-            for item in ((data.get("web") or {}).get("results") or [])[:5]:
+            for item in ((data.get("web") or {}).get("results") or [])[:4]:
                 hits.append({
                     "title": (item.get("title") or "Fonte Web")[:100],
                     "uri": item.get("url") or "",
-                    "snippet": (item.get("description") or "")[:350],
+                    "snippet": (item.get("description") or "")[:300],
                 })
         elif provider == "Serper (Google)":
             data = _http_post_json(
-                "https://google.serper.dev/search",
-                {"q": query, "gl": "it" if lang == "it" else "us", "hl": lang, "num": 5},
+                "[https://google.serper.dev/search](https://google.serper.dev/search)",
+                {"q": query, "gl": "it" if lang == "it" else "us", "hl": lang, "num": 4},
                 extra_headers={"X-API-KEY": api_key},
+                timeout=5,
             )
-            for item in (data.get("organic") or [])[:5]:
+            for item in (data.get("organic") or [])[:4]:
                 hits.append({
                     "title": (item.get("title") or "Fonte Web")[:100],
                     "uri": item.get("link") or "",
-                    "snippet": (item.get("snippet") or "")[:350],
+                    "snippet": (item.get("snippet") or "")[:300],
                 })
     except Exception:
         pass
     return hits
 
 
-def _search_ddg_html(query: str, max_results: int = 5) -> list[dict]:
+def _search_ddg_html(query: str, max_results: int = 4) -> list[dict]:
     results: list[dict] = []
     try:
         q = urllib.parse.quote(query)
-        url = f"https://html.duckduckgo.com/html/?q={q}"
-        page = _http_get_text(url, timeout=10)
+        url = f"[https://html.duckduckgo.com/html/?q=](https://html.duckduckgo.com/html/?q=){q}"
+        page = _http_get_text(url, timeout=4)
         blocks = re.findall(
             r'<div[^>]*class="[^"]*result__body[^"]*"[^>]*>(.*?)</div>\s*</div>',
             page,
@@ -303,23 +425,13 @@ def _search_ddg_html(query: str, max_results: int = 5) -> list[dict]:
                 title = _clean_html_text(link_m.group(2))
                 snippet = _clean_html_text((snip_m.group(1) or snip_m.group(2) or "") if snip_m else "")
                 if title or snippet:
-                    results.append({"title": title[:100], "uri": raw_href, "snippet": snippet[:320]})
+                    results.append({"title": title[:100], "uri": raw_href, "snippet": snippet[:280]})
     except Exception:
         pass
     return results
 
 
-def _fetch_page_excerpt(url: str, max_chars: int = 900) -> str:
-    if not url or not url.startswith(("http://", "https://")):
-        return ""
-    try:
-        page_html = _http_get_text(url, timeout=8)
-        text = _clean_html_text(page_html)
-        return text[:max_chars]
-    except Exception:
-        return ""
-
-
+@st.cache_data(ttl=300, show_spinner=False)
 def search_wikipedia(query: str, lang: str = "it") -> dict:
     clean_q = " ".join((query or "").strip().split())
     if not clean_q:
@@ -330,19 +442,22 @@ def search_wikipedia(query: str, lang: str = "it") -> dict:
     summary_url = f"https://{safe_lang}.wikipedia.org/api/rest_v1/page/summary/{encoded_title}"
 
     try:
-        data = _http_get_json(summary_url)
+        data = _http_get_json(summary_url, timeout=4)
         if data.get("type") == "disambiguation" or not data.get("extract"):
             search_q = urllib.parse.quote(clean_q)
             search_url = (
                 f"https://{safe_lang}.wikipedia.org/w/api.php"
                 f"?action=query&list=search&srsearch={search_q}&format=json&srlimit=1"
             )
-            s_data = _http_get_json(search_url)
+            s_data = _http_get_json(search_url, timeout=4)
             hits = s_data.get("query", {}).get("search", [])
             if hits:
                 best_title = hits[0].get("title", clean_q)
                 best_encoded = urllib.parse.quote(best_title.replace(" ", "_"), safe="")
-                data = _http_get_json(f"https://{safe_lang}.wikipedia.org/api/rest_v1/page/summary/{best_encoded}")
+                data = _http_get_json(
+                    f"https://{safe_lang}.wikipedia.org/api/rest_v1/page/summary/{best_encoded}",
+                    timeout=4,
+                )
 
         extract = (data.get("extract") or "").strip()
         if not extract:
@@ -371,19 +486,56 @@ def search_wikipedia(query: str, lang: str = "it") -> dict:
         return {"ok": False, "error": f"Errore Wikipedia ({safe_lang}): {exc}"}
 
 
-def _build_multi_queries(query: str) -> list[str]:
-    clean = " ".join((query or "").strip().split())
-    now_dt = _now_local()
-    year_str = now_dt.strftime("%Y")
-    date_str = now_dt.strftime("%d %B %Y")
-    queries = [clean]
+@st.cache_data(ttl=240, show_spinner=False)
+def _cached_public_web_bundle(clean_q: str, ddg_query: str, lang: str) -> tuple[list[dict], list[tuple[str, str, str]], dict]:
+    def _task_ddg():
+        return _search_ddg_html(ddg_query, max_results=4)
 
-    q_low = clean.lower()
-    time_words = ["oggi", "adesso", "attuale", "attuali", "ultimo", "ultima", "ultimi", "ultime", "quotazione", "prezzo", "prezzi", "risultato", "classifica", "notizie", "chi è"]
-    if any(w in q_low for w in time_words) and year_str not in q_low:
-        queries.append(f"{clean} {date_str}")
-        queries.append(f"{clean} {year_str}")
-    return queries[:3]
+    def _task_news():
+        try:
+            rss_q = urllib.parse.quote(clean_q)
+            hl = "it" if lang == "it" else "en-US"
+            gl = "IT" if lang == "it" else "US"
+            ceid = "IT:it" if lang == "it" else "US:en"
+            rss_url = f"[https://news.google.com/rss/search?q=](https://news.google.com/rss/search?q=){rss_q}&hl={hl}&gl={gl}&ceid={ceid}"
+            xml_text = _http_get_text(rss_url, timeout=4)
+            items = re.findall(r"<item>(.*?)</item>", xml_text, re.DOTALL)[:3]
+            out = []
+            for itm in items:
+                t_m = re.search(r"<title>(.*?)</title>", itm, re.DOTALL)
+                l_m = re.search(r"<link>(.*?)</link>", itm, re.DOTALL)
+                d_m = re.search(r"<pubDate>(.*?)</pubDate>", itm, re.DOTALL)
+                if t_m:
+                    clean_title = html.unescape(re.sub(r"<.*?>", "", t_m.group(1))).strip()
+                    pub_date = d_m.group(1).strip() if d_m else ""
+                    out.append((clean_title, pub_date, l_m.group(1).strip() if l_m else ""))
+            return out
+        except Exception:
+            return []
+
+    def _task_wiki():
+        return search_wikipedia(clean_q, lang=lang)
+
+    ddg_hits: list[dict] = []
+    news_hits: list[tuple[str, str, str]] = []
+    wiki_res: dict = {}
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        f_ddg = pool.submit(_task_ddg)
+        f_news = pool.submit(_task_news)
+        f_wiki = pool.submit(_task_wiki)
+        for fut in as_completed([f_ddg, f_news, f_wiki]):
+            try:
+                res = fut.result(timeout=4.5)
+                if fut is f_ddg:
+                    ddg_hits = res or []
+                elif fut is f_news:
+                    news_hits = res or []
+                elif fut is f_wiki:
+                    wiki_res = res or {}
+            except Exception:
+                pass
+    return ddg_hits, news_hits, wiki_res
 
 
 def _fetch_web_snippets(query: str, lang: str = "it") -> tuple[str, list[dict]]:
@@ -392,72 +544,34 @@ def _fetch_web_snippets(query: str, lang: str = "it") -> tuple[str, list[dict]]:
     seen_uris: set[str] = set()
 
     def _add_source(title: str, uri: str) -> None:
-        if uri and uri.startswith(("http://", "https://")) and uri not in seen_uris:
+        if _is_safe_url(uri) and uri not in seen_uris:
             seen_uris.add(uri)
             sources.append({"title": (title or uri)[:80], "uri": uri})
 
-    api_hits = _search_external_api(query, lang=lang)
+    clean_q = " ".join((query or "").strip().split())
+    year_str = _now_local().strftime("%Y")
+    q_low = clean_q.lower()
+    ddg_query = f"{clean_q} {year_str}" if (any(w in q_low for w in LIVE_SEARCH_TRIGGER_WORDS) and year_str not in q_low) else clean_q
+
+    api_hits = _search_external_api(clean_q, lang=lang)
+    ddg_hits, news_hits, wiki_res = _cached_public_web_bundle(clean_q, ddg_query, lang)
+
     for h in api_hits:
         if h.get("snippet"):
             snippets.append(f"[Search - {h.get('title') or 'Web'}]: {h['snippet']}")
         _add_source(h.get("title") or "", h.get("uri") or "")
 
-    multi_q = _build_multi_queries(query)
-    ddg_hits: list[dict] = []
-    for sq in multi_q:
-        for h in _search_ddg_html(sq, max_results=4):
-            uri = h.get("uri") or ""
-            if uri and uri not in seen_uris and all(x.get("uri") != uri for x in ddg_hits):
-                ddg_hits.append(h)
-
-    for h in ddg_hits[:6]:
+    for h in ddg_hits[:4]:
         if h.get("snippet"):
             snippets.append(f"[Web - {h.get('title') or 'Risultato'}]: {h['snippet']}")
         _add_source(h.get("title") or "", h.get("uri") or "")
 
-    for h in ddg_hits[:2]:
-        deep_txt = _fetch_page_excerpt(h.get("uri") or "", max_chars=700)
-        if deep_txt:
-            snippets.append(f"[Contenuto Pagina ({h.get('title') or 'Fonte'})]: {deep_txt}")
+    for clean_title, pub_date, link_uri in news_hits:
+        snippets.append(f"[News {pub_date}]: {clean_title}")
+        _add_source(clean_title[:70], link_uri)
 
-    try:
-        ddg_q = urllib.parse.quote(query)
-        ddg_url = f"https://api.duckduckgo.com/?q={ddg_q}&format=json&no_html=1&skip_disambig=1"
-        ddg_data = _http_get_json(ddg_url)
-        abstract = (ddg_data.get("AbstractText") or "").strip()
-        if abstract:
-            snippets.append(f"[Instant Summary]: {abstract}")
-            _add_source(ddg_data.get("Heading") or "DuckDuckGo", ddg_data.get("AbstractURL") or "")
-        for topic in (ddg_data.get("RelatedTopics") or [])[:3]:
-            if isinstance(topic, dict) and topic.get("Text"):
-                snippets.append(f"- {topic['Text']}")
-                _add_source(topic["Text"][:60], topic.get("FirstURL") or "")
-    except Exception:
-        pass
-
-    try:
-        rss_q = urllib.parse.quote(query)
-        hl = "it" if lang == "it" else "en-US"
-        gl = "IT" if lang == "it" else "US"
-        ceid = "IT:it" if lang == "it" else "US:en"
-        rss_url = f"https://news.google.com/rss/search?q={rss_q}&hl={hl}&gl={gl}&ceid={ceid}"
-        xml_text = _http_get_text(rss_url, timeout=8)
-        items = re.findall(r"<item>(.*?)</item>", xml_text, re.DOTALL)[:4]
-        for itm in items:
-            t_m = re.search(r"<title>(.*?)</title>", itm, re.DOTALL)
-            l_m = re.search(r"<link>(.*?)</link>", itm, re.DOTALL)
-            d_m = re.search(r"<pubDate>(.*?)</pubDate>", itm, re.DOTALL)
-            if t_m:
-                clean_title = html.unescape(re.sub(r"<.*?>", "", t_m.group(1))).strip()
-                pub_date = d_m.group(1).strip() if d_m else ""
-                snippets.append(f"[News {pub_date}]: {clean_title}")
-                _add_source(clean_title[:70], l_m.group(1).strip() if l_m else "")
-    except Exception:
-        pass
-
-    wiki_res = search_wikipedia(query, lang=lang)
     if wiki_res.get("ok"):
-        snippets.append(f"[Wikipedia - {wiki_res['title']}]: {wiki_res['extract']}")
+        snippets.append(f"[Wikipedia - {wiki_res['title']}]: {wiki_res['extract'][:600]}")
         _add_source(f"Wikipedia: {wiki_res['title']}", wiki_res["url"])
 
     return "\n".join(snippets).strip(), sources
@@ -476,7 +590,7 @@ def _load_avatar_source(candidates: list[str], fallback: str) -> str:
                     b64 = base64.b64encode(raw).decode("ascii")
                     return f"data:{mime};base64,{b64}"
             except Exception:
-                return str(p)
+                return fallback
     return fallback
 
 
@@ -497,12 +611,12 @@ st.set_page_config(
 header_icon_html = (
     f'<img src="{GEMINI_ICON}" alt="Gemini" class="gemini-brand-logo" />'
     if GEMINI_ICON.startswith("data:") or GEMINI_ICON.startswith("http")
-    else f'<span class="gemini-brand-glyph">{GEMINI_ICON}</span>'
+    else f'<span class="gemini-brand-glyph">{html.escape(GEMINI_ICON)}</span>'
 )
 
 GEMINI_CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+@import url('[https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap](https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap)');
 
 :root {
     --gem-bg: #131314;
@@ -1062,8 +1176,20 @@ if "active_key" not in st.session_state:
 if "openrouter_api_key" not in st.session_state:
     st.session_state.openrouter_api_key = ""
 
+if "openrouter_custom_model" not in st.session_state:
+    st.session_state.openrouter_custom_model = "openrouter/free"
+
 if "groq_api_key" not in st.session_state:
     st.session_state.groq_api_key = ""
+
+if "groq_custom_model" not in st.session_state:
+    st.session_state.groq_custom_model = "llama-3.3-70b-versatile"
+
+if "local_llm_url" not in st.session_state:
+    st.session_state.local_llm_url = "http://localhost:11434/v1"
+
+if "local_llm_model" not in st.session_state:
+    st.session_state.local_llm_model = "llama3.2"
 
 if "web_search_api_key" not in st.session_state:
     st.session_state.web_search_api_key = ""
@@ -1097,6 +1223,9 @@ if "voice_counter" not in st.session_state:
 
 if "last_call_time" not in st.session_state:
     st.session_state.last_call_time = None
+
+if "last_latency_sec" not in st.session_state:
+    st.session_state.last_latency_sec = None
 
 if "origin_country" not in st.session_state:
     st.session_state.origin_country = "Italia"
@@ -1141,7 +1270,7 @@ if "skill_map_output" not in st.session_state:
     st.session_state.skill_map_output = ""
 
 if "selected_model_label" not in st.session_state:
-    st.session_state.selected_model_label = "Auto"
+    st.session_state.selected_model_label = "Auto (Gemini Free Tier)"
 
 
 def _sync_model_from_top() -> None:
@@ -1187,7 +1316,7 @@ def extract_asin(text: str) -> str:
 
 
 def build_keepa_url(asin: str, domain_id: int = 8) -> str:
-    return f"https://keepa.com/#!product/{domain_id}-{asin}" if asin else ""
+    return f"[https://keepa.com/#!product/](https://keepa.com/#!product/){domain_id}-{asin}" if asin else ""
 
 
 @st.cache_resource
@@ -1197,6 +1326,11 @@ def get_client(key: str) -> genai.Client:
 
 def build_effective_system_instruction(base_instruction: str, language_choice: str) -> str:
     parts: list[str] = [
+        "PRECISION & SELF-VERIFICATION ENGINE: Verify calculations step by step before answering, "
+        "check edge cases, give direct and concrete answers first, and never fabricate facts, URLs, or numbers.",
+        "TYPO & AMBIGUITY RESILIENCE: Understand messages with typos, missing accents, slang, or rushed phrasing "
+        "immediately without lecturing or correcting spelling unless asked. If a request is genuinely ambiguous or "
+        "lacks critical parameters, state the exact assumption used or ask a concise clarification before guessing.",
         "POLYGLOT ENGINE: You understand and can speak every language and script in the world. "
         "By default, reply in Italian unless the user writes in another language or explicitly requests another language.",
         "GROUNDED WEB ENGINE: When live web search snippets are provided, base your answer strictly on the "
@@ -1253,21 +1387,23 @@ def build_effective_system_instruction(base_instruction: str, language_choice: s
 
 
 def build_contents(messages: list[dict], limit: int) -> list[types.Content]:
-    recent = messages[-limit:]
+    safe_limit = max(1, int(limit))
+    recent = messages[-safe_limit:]
     contents: list[types.Content] = []
     for m in recent:
         role = "user" if m["role"] == "user" else "model"
         parts: list[types.Part] = []
         if m.get("content"):
-            parts.append(types.Part.from_text(text=m["content"]))
+            payload_txt = _normalize_intent_and_typos(m["content"]) if role == "user" else m["content"]
+            parts.append(types.Part.from_text(text=payload_txt))
         for att in m.get("attachments", []):
-            if att["kind"] == "text_doc":
+            if att.get("kind") == "text_doc" and "text" in att:
                 parts.append(
                     types.Part.from_text(
                         text=f"\n--- FILE: {att['name']} ---\n{att['text']}\n--- END FILE ---"
                     )
                 )
-            else:
+            elif "bytes" in att and "mime_type" in att:
                 parts.append(
                     types.Part.from_bytes(
                         data=att["bytes"],
@@ -1283,6 +1419,12 @@ def _candidate_models(primary_model_id: str) -> list[str]:
     if not st.session_state.get("infinite_loop_guard", True):
         return [primary_model_id]
     ordered = [primary_model_id] + [m for m in FREE_MODEL_FALLBACK_ORDER if m != primary_model_id]
+    if (st.session_state.get("groq_api_key") or "").strip():
+        ordered.append("groq:custom")
+    if (st.session_state.get("openrouter_api_key") or "").strip():
+        ordered.append("openrouter:openrouter/free")
+    if (st.session_state.get("local_llm_url") or "").strip() and (st.session_state.get("local_llm_model") or "").strip():
+        ordered.append("local:default")
     return ordered
 
 
@@ -1299,27 +1441,36 @@ def _openai_compat_complete(
     system_instruction: str,
     temperature: float,
     extra_headers: dict | None = None,
+    timeout: int = 25,
 ) -> str:
+    clean_base = (base_url or "").strip().rstrip("/")
+    if not _is_safe_url(clean_base):
+        raise ValueError("URL endpoint non valido.")
+    clean_slug = (model_slug or "").strip()
+    if not clean_slug:
+        raise ValueError("Nome modello mancante.")
+
     payload_messages = [{"role": "system", "content": system_instruction}]
     for m in messages:
         txt = (m.get("content") or "").strip()
+        if m.get("role") == "user" and txt:
+            txt = _normalize_intent_and_typos(txt)
         att_names = [a.get("name", "file") for a in m.get("attachments", [])]
         if att_names:
             txt = f"{txt}\n[Allegati: {', '.join(att_names)}]".strip()
         if txt:
             payload_messages.append({"role": m["role"], "content": txt})
 
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-    }
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
     if extra_headers:
         headers.update(extra_headers)
 
     req = urllib.request.Request(
-        f"{base_url.rstrip('/')}/chat/completions",
+        f"{clean_base}/chat/completions",
         data=json.dumps({
-            "model": model_slug,
+            "model": clean_slug,
             "messages": payload_messages,
             "temperature": temperature,
             "stream": False,
@@ -1327,7 +1478,7 @@ def _openai_compat_complete(
         headers=headers,
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = json.loads(resp.read().decode("utf-8", errors="replace"))
     choices = data.get("choices") or []
     return (((choices[0] or {}).get("message") or {}).get("content") or "").strip()
@@ -1342,10 +1493,11 @@ def _external_provider_stream(
     if model_id.startswith("openrouter:"):
         or_key = (st.session_state.get("openrouter_api_key") or "").strip()
         if not or_key:
-            raise RuntimeError("Inserisci una OPENROUTER API KEY nella sidebar per usare i modelli OpenRouter Free.")
-        slug = model_id.split(":", 1)[1]
+            raise RuntimeError("Inserisci una OPENROUTER API KEY nella sidebar per usare OpenRouter.")
+        raw_slug = model_id.split(":", 1)[1]
+        slug = (st.session_state.get("openrouter_custom_model") or "openrouter/free").strip() if raw_slug == "custom" else raw_slug
         text = _openai_compat_complete(
-            base_url="https://openrouter.ai/api/v1",
+            base_url="[https://openrouter.ai/api/v1](https://openrouter.ai/api/v1)",
             api_key=or_key,
             model_slug=slug,
             messages=messages,
@@ -1360,10 +1512,11 @@ def _external_provider_stream(
     if model_id.startswith("groq:"):
         groq_key = (st.session_state.get("groq_api_key") or "").strip()
         if not groq_key:
-            raise RuntimeError("Inserisci una GROQ API KEY nella sidebar per usare i modelli Groq Free.")
-        slug = model_id.split(":", 1)[1]
+            raise RuntimeError("Inserisci una GROQ API KEY nella sidebar per usare Groq.")
+        raw_slug = model_id.split(":", 1)[1]
+        slug = (st.session_state.get("groq_custom_model") or "").strip() if raw_slug == "custom" else raw_slug
         text = _openai_compat_complete(
-            base_url="https://api.groq.com/openai/v1",
+            base_url="[https://api.groq.com/openai/v1](https://api.groq.com/openai/v1)",
             api_key=groq_key,
             model_slug=slug,
             messages=messages,
@@ -1374,9 +1527,27 @@ def _external_provider_stream(
             yield text
         return
 
+    if model_id.startswith("local:"):
+        local_url = (st.session_state.get("local_llm_url") or "").strip()
+        local_model = (st.session_state.get("local_llm_model") or "").strip()
+        if not local_url or not local_model:
+            raise RuntimeError("Configura URL e modello locale (es. Ollama http://localhost:11434/v1) nella sidebar.")
+        text = _openai_compat_complete(
+            base_url=local_url,
+            api_key="",
+            model_slug=local_model,
+            messages=messages,
+            system_instruction=system_instruction,
+            temperature=temperature,
+            timeout=35,
+        )
+        if text:
+            yield text
+        return
+
 
 def generate_stream(
-    client: genai.Client,
+    client: genai.Client | None,
     model_id: str,
     contents: list[types.Content],
     system_instruction: str,
@@ -1384,12 +1555,16 @@ def generate_stream(
     use_google_search: bool = False,
     raw_messages: list[dict] | None = None,
 ):
-    if model_id.startswith(("openrouter:", "groq:")):
-        msgs = raw_messages if raw_messages is not None else [
-            {"role": "user" if c.role == "user" else "assistant", "content": "".join(p.text for p in (c.parts or []) if getattr(p, "text", None))}
-            for c in contents
-        ]
-        yield from _external_provider_stream(model_id, msgs, system_instruction, temperature)
+    msgs_fallback = raw_messages if raw_messages is not None else [
+        {
+            "role": "user" if c.role == "user" else "assistant",
+            "content": "".join(p.text for p in (c.parts or []) if getattr(p, "text", None)),
+        }
+        for c in contents
+    ]
+
+    if model_id.startswith(("openrouter:", "groq:", "local:")):
+        yield from _external_provider_stream(model_id, msgs_fallback, system_instruction, temperature)
         return
 
     tools = [types.Tool(google_search=types.GoogleSearch())] if use_google_search else None
@@ -1399,6 +1574,11 @@ def generate_stream(
     for attempt_round in range(2):
         for candidate_model in models_to_try:
             try:
+                if candidate_model.startswith(("openrouter:", "groq:", "local:")):
+                    yield from _external_provider_stream(candidate_model, msgs_fallback, system_instruction, temperature)
+                    return
+                if client is None:
+                    continue
                 response_stream = client.models.generate_content_stream(
                     model=candidate_model,
                     contents=contents,
@@ -1421,23 +1601,23 @@ def generate_stream(
                     continue
                 raise
         if attempt_round == 0 and st.session_state.get("infinite_loop_guard", True):
-            time.sleep(2.5)
+            time.sleep(0.35)
 
     if last_err is not None:
         raise last_err
 
 
 def _call_text_with_fallback(
-    client: genai.Client,
+    client: genai.Client | None,
     model_id: str,
     contents,
     system_instruction: str | None = None,
     temperature: float = 0.25,
 ) -> str:
-    if model_id.startswith(("openrouter:", "groq:")):
-        prompt_str = contents if isinstance(contents, str) else "\n".join(
-            p.text for c in contents for p in (c.parts or []) if getattr(p, "text", None)
-        )
+    prompt_str = contents if isinstance(contents, str) else "\n".join(
+        p.text for c in contents for p in (c.parts or []) if getattr(p, "text", None)
+    )
+    if model_id.startswith(("openrouter:", "groq:", "local:")):
         return "".join(
             _external_provider_stream(
                 model_id=model_id,
@@ -1456,6 +1636,17 @@ def _call_text_with_fallback(
     for attempt_round in range(2):
         for candidate_model in models_to_try:
             try:
+                if candidate_model.startswith(("openrouter:", "groq:", "local:")):
+                    return "".join(
+                        _external_provider_stream(
+                            model_id=candidate_model,
+                            messages=[{"role": "user", "content": prompt_str}],
+                            system_instruction=system_instruction or "",
+                            temperature=temperature,
+                        )
+                    ).strip()
+                if client is None:
+                    continue
                 resp = client.models.generate_content(
                     model=candidate_model,
                     contents=contents,
@@ -1470,14 +1661,14 @@ def _call_text_with_fallback(
                     continue
                 raise
         if attempt_round == 0 and st.session_state.get("infinite_loop_guard", True):
-            time.sleep(2.5)
+            time.sleep(0.35)
     if last_err is not None:
         raise last_err
     return ""
 
 
 def run_live_web_query(
-    client: genai.Client,
+    client: genai.Client | None,
     model_id: str,
     query: str,
     system_instruction: str,
@@ -1489,7 +1680,7 @@ def run_live_web_query(
     )
     if web_context:
         prompt += (
-            f"\nDati estratti dal web:\n{web_context[:6500]}\n"
+            f"\nDati estratti dal web:\n{web_context[:3500]}\n"
             "Usa solo i dati coerenti e recenti trovati nei risultati web, indicando date/unità/fonti."
         )
 
@@ -1515,87 +1706,35 @@ def generate_ai_image(
     aspect_ratio: str = "1:1",
 ) -> tuple[list[dict], str]:
     full_prompt = f"{prompt.strip()}\n\nAspect ratio: {aspect_ratio}."
-    try:
-        response = client.models.generate_content(
-            model=image_model_id,
-            contents=full_prompt,
-            config=types.GenerateContentConfig(
-                response_modalities=["IMAGE", "TEXT"],
-                temperature=0.7,
-            ),
-        )
-        images: list[dict] = []
-        notes: list[str] = []
-        candidates = getattr(response, "candidates", None) or []
-        for cand in candidates:
-            content = getattr(cand, "content", None)
-            parts = getattr(content, "parts", None) or []
-            for idx, part in enumerate(parts):
-                inline = getattr(part, "inline_data", None)
-                if inline and getattr(inline, "data", None):
-                    mime = getattr(inline, "mime_type", None) or "image/png"
-                    ext = "jpg" if "jpeg" in mime else ("webp" if "webp" in mime else "png")
-                    images.append(
-                        {
-                            "bytes": inline.data,
-                            "mime_type": mime,
-                            "name": f"aldos_ai_{_now_local().strftime('%Y%m%d_%H%M%S')}_{idx + 1}.{ext}",
-                        }
-                    )
-                elif getattr(part, "text", None):
-                    notes.append(part.text)
-        if images:
-            return images, "\n".join(notes).strip()
-    except Exception:
-        pass
-
-    eng_prompt = prompt.strip()
-    try:
-        tr_text = _call_text_with_fallback(
-            client=client,
-            model_id="gemini-3.5-flash-lite",
-            contents=(
-                "Translate and refine this image description into a concise, vivid English prompt "
-                "for an image generator (return ONLY the English prompt, no quotes):\n"
-                f"{prompt.strip()}"
-            ),
-            temperature=0.3,
-        )
-        if tr_text:
-            eng_prompt = tr_text
-    except Exception:
-        pass
-
-    ratio_sizes = {
-        "1:1": (1024, 1024),
-        "16:9": (1280, 720),
-        "9:16": (720, 1280),
-        "4:3": (1024, 768),
-        "3:4": (768, 1024),
-    }
-    w, h = ratio_sizes.get(aspect_ratio, (1024, 1024))
-    seed = int(_now_local().strftime("%H%M%S"))
-    encoded = urllib.parse.quote(eng_prompt)
-    img_url = f"https://image.pollinations.ai/prompt/{encoded}?width={w}&height={h}&seed={seed}&nologo=true"
-    req = urllib.request.Request(
-        img_url,
-        headers={"User-Agent": "AldosAIViceTerminal/1.0"},
+    response = client.models.generate_content(
+        model=image_model_id,
+        contents=full_prompt,
+        config=types.GenerateContentConfig(
+            response_modalities=["IMAGE", "TEXT"],
+            temperature=0.7,
+        ),
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        img_bytes = resp.read()
-        mime_type = resp.headers.get("Content-Type", "image/jpeg").split(";")[0].strip()
-
-    ext = "png" if "png" in mime_type else "jpg"
-    return (
-        [
-            {
-                "bytes": img_bytes,
-                "mime_type": mime_type,
-                "name": f"aldos_ai_{_now_local().strftime('%Y%m%d_%H%M%S')}.{ext}",
-            }
-        ],
-        f"Generata tramite fallback gratuito ({w}x{h}) // Prompt: {eng_prompt}",
-    )
+    images: list[dict] = []
+    notes: list[str] = []
+    candidates = getattr(response, "candidates", None) or []
+    for cand in candidates:
+        content = getattr(cand, "content", None)
+        parts = getattr(content, "parts", None) or []
+        for idx, part in enumerate(parts):
+            inline = getattr(part, "inline_data", None)
+            if inline and getattr(inline, "data", None):
+                mime = getattr(inline, "mime_type", None) or "image/png"
+                ext = "jpg" if "jpeg" in mime else ("webp" if "webp" in mime else "png")
+                images.append(
+                    {
+                        "bytes": inline.data,
+                        "mime_type": mime,
+                        "name": f"gemini_img_{_now_local().strftime('%Y%m%d_%H%M%S')}_{idx + 1}.{ext}",
+                    }
+                )
+            elif getattr(part, "text", None):
+                notes.append(part.text)
+    return images, "\n".join(notes).strip()
 
 
 def format_chat_markdown(messages: list[dict], title: str) -> str:
@@ -1662,9 +1801,27 @@ def run_assistant_turn(
     temperature: float,
     language_choice: str = "Auto // Any Language in the World",
 ) -> None:
+    t_start = time.perf_counter()
+    update_chat_title_if_needed(chat, user_text)
+    chat["messages"].append({"role": "user", "content": user_text, "attachments": attachments})
+
+    with st.chat_message("user", avatar=USER_AVATAR):
+        for att in attachments:
+            if att.get("kind") == "image" and "bytes" in att:
+                st.image(att["bytes"], caption=att.get("name", "image"), use_container_width=True)
+            elif att.get("kind") == "audio" and "bytes" in att:
+                st.audio(att["bytes"], format=att.get("mime_type", "audio/wav"))
+            else:
+                st.caption(f"📎 {att.get('name', 'file')}")
+        st.markdown(user_text)
+
     api_prompt_text = user_text
     wiki_lang = _resolve_wiki_lang(language_choice, user_text)
-    use_search_in_chat = bool(st.session_state.live_search_enabled) and not attachments
+    use_search_in_chat = (
+        bool(st.session_state.live_search_enabled)
+        and not attachments
+        and _should_trigger_web_search(user_text)
+    )
 
     if re.search(r"\b(wiki|wikipedia)\b", user_text, re.IGNORECASE) and not attachments:
         wiki_topic = re.sub(
@@ -1682,7 +1839,7 @@ def run_assistant_turn(
                 api_prompt_text = (
                     f"{user_text}\n\n"
                     f"[Wikipedia Source: {w_res['title']} ({w_res['lang']}.wikipedia.org) - {w_res['url']}]\n"
-                    f"{w_res['extract']}"
+                    f"{w_res['extract'][:1500]}"
                 )
     elif use_search_in_chat:
         web_snippets, _ = _fetch_web_snippets(user_text, lang=wiki_lang)
@@ -1691,27 +1848,15 @@ def run_assistant_turn(
             api_prompt_text = (
                 f"{user_text}\n\n"
                 f"[LIVE WEB SEARCH DATA - {_now_local().strftime('%Y-%m-%d %H:%M')}]:\n"
-                f"{web_snippets[:6500]}\n"
+                f"{web_snippets[:3500]}\n"
                 f"[Use the live web data above to give an accurate answer and reply in {target_lang_hint} "
                 f"unless the user explicitly wrote in another language.]"
             )
 
-    update_chat_title_if_needed(chat, user_text)
-    chat["messages"].append({"role": "user", "content": user_text, "attachments": attachments})
-
-    with st.chat_message("user", avatar=USER_AVATAR):
-        for att in attachments:
-            if att["kind"] == "image":
-                st.image(att["bytes"], caption=att["name"], use_container_width=True)
-            elif att["kind"] == "audio":
-                st.audio(att["bytes"], format=att["mime_type"])
-            else:
-                st.caption(f"📎 {att['name']}")
-        st.markdown(user_text)
-
     client = get_client(clean_key) if clean_key else None
-    contents = build_contents(chat["messages"], memory_turns)
-    raw_recent = chat["messages"][-memory_turns:]
+    effective_turns = max(1, min(int(memory_turns), 12))
+    contents = build_contents(chat["messages"], effective_turns)
+    raw_recent = chat["messages"][-effective_turns:]
     if api_prompt_text != user_text:
         if contents and contents[-1].role == "user":
             contents[-1] = types.Content(
@@ -1720,7 +1865,7 @@ def run_assistant_turn(
                 + [
                     types.Part.from_bytes(data=att["bytes"], mime_type=att["mime_type"])
                     for att in attachments
-                    if att.get("kind") != "text_doc"
+                    if att.get("kind") != "text_doc" and "bytes" in att and "mime_type" in att
                 ],
             )
         if raw_recent and raw_recent[-1].get("role") == "user":
@@ -1743,24 +1888,24 @@ def run_assistant_turn(
                 )
             )
             if not reply:
-                reply = "No text signal received from the node."
+                reply = "Nessuna risposta testuale ricevuta dal modello."
                 st.markdown(reply)
+            st.session_state.last_latency_sec = round(time.perf_counter() - t_start, 2)
             chat["messages"].append({"role": "assistant", "content": reply})
-            st.rerun()
         except Exception as e:
             error_text = str(e)
             if "429" in error_text or "RESOURCE_EXHAUSTED" in error_text:
                 st.error(
-                    "QUOTA LIMIT [429]: too many requests in a short window on this API key. "
-                    "Wait about 60 seconds and try again."
+                    "LIMITE RICHIESTE [429]: troppe richieste in poco tempo. "
+                    "Attendi qualche secondo e riprova o cambia modello/provider."
                 )
             elif "403" in error_text or "404" in error_text or "PERMISSION_DENIED" in error_text:
                 st.error(
-                    f"MODEL NOT ENABLED OR ACCESS DENIED: {error_text}\n\n"
-                    "Try selecting another Free model in the sidebar."
+                    f"MODELLO NON DISPONIBILE O ACCESSO NEGATO: {error_text}\n\n"
+                    "Prova a selezionare un altro modello o provider nella sidebar."
                 )
             else:
-                st.error(f"SYSTEM ERROR: {error_text}")
+                st.error(f"ERRORE: {error_text}")
 
 
 active_chat = get_active_chat()
@@ -1829,26 +1974,48 @@ with st.sidebar:
         "GEMINI API KEY",
         type="password",
         placeholder="AIzaSy...",
-        help="Free key from aistudio.google.com; stays only in your browser session.",
+        help="Chiave da Google AI Studio; resta solo nella sessione browser.",
     )
     st.session_state.openrouter_api_key = st.text_input(
         "OPENROUTER API KEY (OPZIONALE)",
         type="password",
         value=st.session_state.openrouter_api_key,
         placeholder="sk-or-v1-...",
-        help="Chiave gratuita su openrouter.ai per i modelli :free / openrouter/free.",
+        help="Per modelli gratuiti / :free su openrouter.ai.",
+    )
+    st.session_state.openrouter_custom_model = st.text_input(
+        "OPENROUTER SLUG (SE CUSTOM)",
+        value=st.session_state.openrouter_custom_model,
+        placeholder="openrouter/free oppure nome-modello:free",
     )
     st.session_state.groq_api_key = st.text_input(
         "GROQ API KEY (OPZIONALE)",
         type="password",
         value=st.session_state.groq_api_key,
         placeholder="gsk_...",
-        help="Chiave gratuita su console.groq.com per i modelli sul piano gratuito.",
+        help="Chiave API su console.groq.com.",
     )
+    st.session_state.groq_custom_model = st.text_input(
+        "GROQ MODEL SLUG",
+        value=st.session_state.groq_custom_model,
+        placeholder="llama-3.3-70b-versatile",
+    )
+
+    with st.expander("Local LLM (Ollama / LM Studio)"):
+        st.session_state.local_llm_url = st.text_input(
+            "Base URL Locale",
+            value=st.session_state.local_llm_url,
+            placeholder="http://localhost:11434/v1",
+        )
+        st.session_state.local_llm_model = st.text_input(
+            "Nome Modello Locale",
+            value=st.session_state.local_llm_model,
+            placeholder="llama3.2 / qwen2.5 / gemma3",
+        )
 
     top_model_idx = model_keys.index(st.session_state.selected_model_label)
     st.selectbox(
-        "AI TIER (FREE)",
+        "AI TIER / PROVIDER",
         model_keys,
         index=top_model_idx,
         key="model_select_top",
@@ -1858,13 +2025,13 @@ with st.sidebar:
     st.session_state.live_search_enabled = st.checkbox(
         "GOOGLE SEARCH LIVE IN CHAT",
         value=st.session_state.live_search_enabled,
-        help="Cerca sul web tramite multi-query, pagine, notizie e API opzionale senza errori 429.",
+        help="Attiva automaticamente la ricerca web solo su domande di attualità/prezzi/notizie.",
     )
 
     st.session_state.infinite_loop_guard = st.checkbox(
-        "INFINITE Q&A AUTO-ROTATE",
+        "AUTO-ROTATE & RETRY",
         value=st.session_state.infinite_loop_guard,
-        help="Ruota automaticamente tra i modelli gratuiti e riprova in caso di limite temporaneo per fare domande continue.",
+        help="Prova automaticamente modelli/provider alternativi in caso di errore temporaneo.",
     )
 
     with st.expander("Web Search API (Opzionale)"):
@@ -1878,12 +2045,17 @@ with st.sidebar:
             type="password",
             value=st.session_state.web_search_api_key,
             placeholder="tvly-... / Brave / Serper",
-            help="Opzionale: se vuota usa comunque la ricerca web multi-query gratuita.",
         )
 
     st.divider()
+    st.header("HUB // APP FAMOSE & PORTALI")
+    with st.expander("Collegamenti Rapidi App & AI", expanded=True):
+        for app_label, app_url in FAMOUS_APP_LINKS:
+            st.markdown(f"- [{html.escape(app_label)}]({app_url})")
+
+    st.divider()
     st.header("SETTINGS // COUNTRY & TIMEZONE")
-    st.caption(f"🇮🇹 Data & Ora Italia: `{_format_italian_dt()}`")
+    render_live_clock("Europe/Rome", "🇮🇹 Italia", clock_id="clock-sb-rome")
 
     country_keys = list(COUNTRY_TIMEZONES.keys())
     country_idx = country_keys.index(st.session_state.origin_country) if st.session_state.origin_country in country_keys else 0
@@ -1902,7 +2074,7 @@ with st.sidebar:
             value=st.session_state.custom_timezone,
             placeholder="e.g. Europe/Rome",
         )
-    st.caption(f"Ora fuso selezionato (`{_get_tz_name()}`): `{_now_local().strftime('%d/%m/%Y %H:%M:%S')}`")
+    render_live_clock(_get_tz_name(), f"🕒 {_get_tz_name()}", clock_id="clock-sb-selected")
 
     st.divider()
     st.header("LANGUAGE & MODULE")
@@ -1912,7 +2084,7 @@ with st.sidebar:
         st.session_state.custom_language_rule = st.text_input(
             "Custom language instruction",
             value=st.session_state.custom_language_rule,
-            placeholder="e.g. Reply in Turkish / Swahili / Hindi / bilingual EN-IT...",
+            placeholder="e.g. Reply in English, Italian, Spanish...",
         )
 
     preset_keys = list(PRESETS.keys())
@@ -1975,7 +2147,8 @@ with st.sidebar:
     m1.metric("MESSAGES", len(active_chat["messages"]))
     m2.metric("TOKENS ~", total_chars // 4)
     if st.session_state.last_call_time:
-        st.caption(f"Last sent: `{st.session_state.last_call_time}`")
+        lat_str = f" · `{st.session_state.last_latency_sec}s`" if st.session_state.last_latency_sec is not None else ""
+        st.caption(f"Last sent: `{st.session_state.last_call_time}`{lat_str}")
 
     col1, col2 = st.columns(2)
     with col1:
@@ -1996,7 +2169,7 @@ with st.sidebar:
     st.download_button(
         "EXPORT (.MD)",
         data=format_chat_markdown(active_chat["messages"], active_chat["title"]),
-        file_name=f"aldos_ai_{active_chat['id']}.md",
+        file_name=f"gemini_chat_{active_chat['id']}.md",
         mime="text/markdown",
         disabled=not bool(active_chat["messages"]),
         use_container_width=True,
@@ -2006,7 +2179,7 @@ with st.sidebar:
         st.download_button(
             "DOWNLOAD BACKUP (.JSON)",
             data=export_backup_json(),
-            file_name="aldos_ai_backup.json",
+            file_name="gemini_backup.json",
             mime="application/json",
             use_container_width=True,
         )
@@ -2014,6 +2187,8 @@ with st.sidebar:
         if backup_file is not None and st.button("LOAD BACKUP", use_container_width=True):
             try:
                 loaded = json.loads(backup_file.getvalue().decode("utf-8"))
+                if not isinstance(loaded, dict):
+                    raise ValueError("Il file JSON deve contenere un oggetto.")
                 if isinstance(loaded.get("origin_country"), str):
                     st.session_state.origin_country = loaded["origin_country"]
                 if isinstance(loaded.get("timezone_choice"), str):
@@ -2021,8 +2196,10 @@ with st.sidebar:
                 if isinstance(loaded.get("custom_timezone"), str):
                     st.session_state.custom_timezone = loaded["custom_timezone"]
                 if isinstance(loaded.get("chats"), list) and loaded["chats"]:
-                    st.session_state.chats = loaded["chats"]
-                    st.session_state.active_chat_id = loaded["chats"][0]["id"]
+                    valid_chats = [c for c in loaded["chats"] if isinstance(c, dict) and "id" in c and "messages" in c]
+                    if valid_chats:
+                        st.session_state.chats = valid_chats
+                        st.session_state.active_chat_id = valid_chats[0]["id"]
                 if isinstance(loaded.get("price_items"), dict):
                     st.session_state.price_items = loaded["price_items"]
                 if isinstance(loaded.get("behavior_prompt"), str):
@@ -2032,26 +2209,16 @@ with st.sidebar:
                 if isinstance(loaded.get("custom_language_rule"), str):
                     st.session_state.custom_language_rule = loaded["custom_language_rule"]
                 bo = loaded.get("blackops") if isinstance(loaded.get("blackops"), dict) else {}
-                if isinstance(bo.get("anti_fuffa_mode"), bool):
-                    st.session_state.anti_fuffa_mode = bo["anti_fuffa_mode"]
-                if isinstance(bo.get("raw_truth_mode"), bool):
-                    st.session_state.raw_truth_mode = bo["raw_truth_mode"]
-                if isinstance(bo.get("devils_advocate_mode"), bool):
-                    st.session_state.devils_advocate_mode = bo["devils_advocate_mode"]
-                if isinstance(bo.get("dual_layer_mode"), bool):
-                    st.session_state.dual_layer_mode = bo["dual_layer_mode"]
-                if isinstance(bo.get("session_dossier"), str):
-                    st.session_state.session_dossier = bo["session_dossier"]
-                if isinstance(bo.get("what_if_output"), str):
-                    st.session_state.what_if_output = bo["what_if_output"]
-                if isinstance(bo.get("raw_truth_output"), str):
-                    st.session_state.raw_truth_output = bo["raw_truth_output"]
-                if isinstance(bo.get("skill_map_output"), str):
-                    st.session_state.skill_map_output = bo["skill_map_output"]
-                st.success("Backup restored.")
+                for k_bool in ("anti_fuffa_mode", "raw_truth_mode", "devils_advocate_mode", "dual_layer_mode"):
+                    if isinstance(bo.get(k_bool), bool):
+                        st.session_state[k_bool] = bo[k_bool]
+                for k_str in ("session_dossier", "what_if_output", "raw_truth_output", "skill_map_output"):
+                    if isinstance(bo.get(k_str), str):
+                        st.session_state[k_str] = bo[k_str]
+                st.success("Backup ripristinato.")
                 st.rerun()
             except Exception as e:
-                st.error(f"Invalid backup: {e}")
+                st.error(f"Backup non valido: {e}")
 
     st.markdown('<div class="gemini-sidebar-footer-model"></div>', unsafe_allow_html=True)
     bottom_model_idx = model_keys.index(st.session_state.selected_model_label)
@@ -2075,12 +2242,13 @@ has_any_provider_key = bool(
     clean_key
     or (st.session_state.get("openrouter_api_key") or "").strip()
     or (st.session_state.get("groq_api_key") or "").strip()
+    or (active_model_id.startswith("local:") and (st.session_state.get("local_llm_url") or "").strip())
 )
 
 status_html = (
-    f'<span class="gemini-badge online">● Online // {active_model_label} // {language_choice}</span>'
+    f'<span class="gemini-badge online">● Online // {html.escape(active_model_label)} // {html.escape(language_choice)}</span>'
     if has_any_provider_key
-    else f'<span class="gemini-badge">▲ Standby // Enter API Key // {language_choice}</span>'
+    else f'<span class="gemini-badge">▲ Standby // Enter API Key // {html.escape(language_choice)}</span>'
 )
 
 st.markdown(
@@ -2092,12 +2260,12 @@ st.markdown(
         </div>
         <div class="gemini-subtitle">Live Search, Image Studio, Wikipedia & All Languages</div>
         {status_html}
-        <span class="gemini-badge">🇮🇹 Italia: {_format_italian_dt()}</span>
-        <span class="gemini-badge">📍 {st.session_state.origin_country} // {_get_tz_name()}</span>
+        <span class="gemini-badge">📍 {html.escape(st.session_state.origin_country)} // {html.escape(_get_tz_name())}</span>
     </div>
     """,
     unsafe_allow_html=True,
 )
+render_live_clock(_get_tz_name(), f"🕒 {_get_tz_name()}", clock_id="clock-header-active")
 
 tab_chat, tab_live_search, tab_image_gen, tab_wiki, tab_tracker = st.tabs([
     "NEURAL CHAT",
@@ -2158,7 +2326,7 @@ with tab_chat:
 
     if raw_truth_clicked:
         if not has_any_provider_key:
-            st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
+            st.warning("ACCESS DENIED: enter an API Key or configure a local model first.")
         else:
             client = get_client(clean_key) if clean_key else None
             st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
@@ -2185,13 +2353,12 @@ with tab_chat:
                         raw_messages=recent_msgs + [{"role": "user", "content": raw_truth_prompt}],
                     )
                 ) or "No response."
-                st.rerun()
             except Exception as e:
                 st.error(f"Raw Truth error: {e}")
 
     if dossier_clicked:
         if not has_any_provider_key:
-            st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
+            st.warning("ACCESS DENIED: enter an API Key or configure a local model first.")
         else:
             client = get_client(clean_key) if clean_key else None
             st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
@@ -2218,13 +2385,12 @@ with tab_chat:
                         raw_messages=active_chat["messages"] + [{"role": "user", "content": dossier_prompt}],
                     )
                 ) or "No extractable data."
-                st.rerun()
             except Exception as e:
                 st.error(f"Dossier error: {e}")
 
     if what_if_clicked:
         if not has_any_provider_key:
-            st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
+            st.warning("ACCESS DENIED: enter an API Key or configure a local model first.")
         else:
             client = get_client(clean_key) if clean_key else None
             st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
@@ -2249,13 +2415,12 @@ with tab_chat:
                         raw_messages=recent_msgs + [{"role": "user", "content": what_if_prompt}],
                     )
                 ) or "No scenario generated."
-                st.rerun()
             except Exception as e:
                 st.error(f"What-If Lab error: {e}")
 
     if skill_map_clicked:
         if not has_any_provider_key:
-            st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
+            st.warning("ACCESS DENIED: enter an API Key or configure a local model first.")
         else:
             client = get_client(clean_key) if clean_key else None
             st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
@@ -2283,7 +2448,6 @@ with tab_chat:
                         raw_messages=recent_msgs + [{"role": "user", "content": skill_prompt}],
                     )
                 ) or "No competence breakdown generated."
-                st.rerun()
             except Exception as e:
                 st.error(f"4 Competenze error: {e}")
 
@@ -2335,23 +2499,33 @@ with tab_chat:
         avatar = ASSISTANT_AVATAR if msg["role"] == "assistant" else USER_AVATAR
         with st.chat_message(msg["role"], avatar=avatar):
             for att in msg.get("attachments", []):
-                if att["kind"] == "image":
-                    st.image(att["bytes"], caption=att["name"], use_container_width=True)
-                elif att["kind"] == "audio":
-                    st.audio(att["bytes"], format=att["mime_type"])
+                if att.get("kind") == "image" and "bytes" in att:
+                    st.image(att["bytes"], caption=att.get("name", "image"), use_container_width=True)
+                elif att.get("kind") == "audio" and "bytes" in att:
+                    st.audio(att["bytes"], format=att.get("mime_type", "audio/wav"))
                 else:
-                    st.caption(f"📎 {att['name']}")
+                    st.caption(f"📎 {att.get('name', 'file')}")
             if msg.get("content"):
                 st.markdown(msg["content"])
 
+    last_assistant_msg = next(
+        (m.get("content", "") for m in reversed(active_chat["messages"]) if m.get("role") == "assistant"),
+        "",
+    )
+    if last_assistant_msg:
+        with st.expander("📋 Copia ultima risposta (testo pulito)"):
+            st.code(last_assistant_msg, language=None)
+
     if regenerate_clicked:
         if not has_any_provider_key:
-            st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
+            st.warning("ACCESS DENIED: enter an API Key or configure a local model first.")
         else:
             active_chat["messages"].pop()
             client = get_client(clean_key) if clean_key else None
-            contents = build_contents(active_chat["messages"], memory_turns)
+            effective_turns = max(1, min(int(memory_turns), 12))
+            contents = build_contents(active_chat["messages"], effective_turns)
             st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
+            t_regen = time.perf_counter()
             with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
                 try:
                     reply = st.write_stream(
@@ -2362,14 +2536,14 @@ with tab_chat:
                             system_instruction,
                             temperature,
                             use_google_search=False,
-                            raw_messages=active_chat["messages"][-memory_turns:],
+                            raw_messages=active_chat["messages"][-effective_turns:],
                         )
                     )
                     if not reply:
-                        reply = "No text signal received from the node."
+                        reply = "Nessuna risposta testuale ricevuta dal modello."
                         st.markdown(reply)
+                    st.session_state.last_latency_sec = round(time.perf_counter() - t_regen, 2)
                     active_chat["messages"].append({"role": "assistant", "content": reply})
-                    st.rerun()
                 except Exception as e:
                     st.error(f"SYSTEM ERROR: {e}")
 
@@ -2416,7 +2590,7 @@ with tab_chat:
 
     if voice_data is not None and st.button("🎙️ INVIA MESSAGGIO VOCALE", use_container_width=True):
         if not clean_key:
-            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
+            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar to send audio.")
         else:
             audio_att = [{
                 "kind": "audio",
@@ -2447,7 +2621,7 @@ with tab_chat:
 
     if triggered_quick_prompt:
         if not has_any_provider_key:
-            st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
+            st.warning("ACCESS DENIED: enter an API Key or configure a local model first.")
         else:
             run_assistant_turn(
                 active_chat,
@@ -2466,7 +2640,7 @@ with tab_chat:
         attached_files = list(submission.files or [])
 
         if not has_any_provider_key:
-            st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
+            st.warning("ACCESS DENIED: enter an API Key or configure a local model first.")
         elif not prompt_text and not attached_files:
             st.warning("Write a message or attach at least one file.")
         else:
@@ -2487,8 +2661,7 @@ with tab_chat:
 with tab_live_search:
     st.subheader("Live Search // Chi è & Risposte Aggiornate dal Web")
     st.caption(
-        "Cerca informazioni in tempo reale sul web su qualsiasi argomento (quotazioni, persone, notizie, "
-        "risultati, fatti attuali) con ricerca multi-query e fallback automatico."
+        "Cerca informazioni sul web su qualsiasi argomento con ricerca multi-query e fallback automatico."
     )
 
     ls_col1, ls_col2 = st.columns([4, 1])
@@ -2514,7 +2687,7 @@ with tab_live_search:
     chosen_live_q = quick_live_q or (live_query.strip() if live_search_clicked else "")
     if chosen_live_q:
         if not has_any_provider_key:
-            st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
+            st.warning("ACCESS DENIED: enter an API Key or configure a local model first.")
         else:
             with st.spinner("Ricerca web in corso..."):
                 try:
@@ -2531,7 +2704,7 @@ with tab_live_search:
         st.markdown(
             f"""
             <div class="gemini-info-box">
-                <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">LIVE WEB ANSWER // {ls_res.get('time', '')}</div>
+                <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">LIVE WEB ANSWER // {html.escape(ls_res.get('time', ''))}</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -2541,7 +2714,8 @@ with tab_live_search:
         if ls_res.get("sources"):
             with st.expander("Fonti Web Verificate"):
                 for src in ls_res["sources"]:
-                    st.markdown(f"- [{src['title']}]({src['uri']})")
+                    if _is_safe_url(src.get("uri", "")):
+                        st.markdown(f"- [{html.escape(src['title'])}]({src['uri']})")
 
         if st.button("SALVA RISPOSTA IN NEURAL CHAT", use_container_width=True, key="push_live_to_chat"):
             update_chat_title_if_needed(active_chat, ls_res["query"])
@@ -2552,13 +2726,13 @@ with tab_live_search:
 with tab_image_gen:
     st.subheader("Image Studio // Genera Immagini con AI")
     st.caption(
-        "Descrivi l'immagine che vuoi creare (in italiano, inglese o qualsiasi lingua), scegli modello e formato, "
+        "Descrivi l'immagine che vuoi creare, scegli modello e formato, "
         "oppure invia l'immagine generata direttamente nella Neural Chat."
     )
 
     img_prompt = st.text_area(
         "Descrizione dell'immagine (Prompt)",
-        placeholder="Es. Una auto sportiva cyberpunk al tramonto a Miami con luci neon rosa e ciano, stile fotorealistico 4K...",
+        placeholder="Es. Un'auto sportiva al tramonto sul lungomare con luci calde, stile fotorealistico...",
         height=100,
         key="img_studio_prompt",
     )
@@ -2610,7 +2784,7 @@ with tab_image_gen:
                 except Exception as e:
                     error_text = str(e)
                     if "429" in error_text or "RESOURCE_EXHAUSTED" in error_text:
-                        st.error("QUOTA LIMIT [429]: attendi circa 60 secondi e riprova.")
+                        st.error("QUOTA LIMIT [429]: attendi qualche secondo e riprova.")
                     else:
                         st.error(f"Errore generazione immagine: {error_text}")
 
@@ -2623,7 +2797,7 @@ with tab_image_gen:
             st.markdown(
                 f"""
                 <div class="gemini-info-box">
-                    <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">RENDER #{len(st.session_state.generated_images) - g_idx} // {g_item['aspect']} // {g_item['time']}</div>
+                    <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">RENDER #{len(st.session_state.generated_images) - g_idx} // {html.escape(g_item['aspect'])} // {html.escape(g_item['time'])}</div>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -2698,7 +2872,7 @@ with tab_wiki:
         st.markdown(
             f"""
             <div class="gemini-info-box">
-                <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">WIKIPEDIA // {w_res['lang'].upper()}.WIKIPEDIA.ORG</div>
+                <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">WIKIPEDIA // {html.escape(w_res['lang'].upper())}.WIKIPEDIA.ORG</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -2709,14 +2883,15 @@ with tab_wiki:
             if w_res.get("description"):
                 st.caption(w_res["description"])
             st.write(w_res["extract"])
-            st.markdown(f"[Apri voce su Wikipedia]({w_res['url']})")
-        if w_res.get("thumbnail"):
+            if _is_safe_url(w_res.get("url", "")):
+                st.markdown(f"[Apri voce su Wikipedia]({w_res['url']})")
+        if w_res.get("thumbnail") and _is_safe_url(w_res["thumbnail"]):
             with info_right:
                 st.image(w_res["thumbnail"], caption=w_res["title"], use_container_width=True)
 
         if st.button("INVIA IN CHAT E ANALIZZA CON AI", use_container_width=True):
             if not has_any_provider_key:
-                st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
+                st.warning("ACCESS DENIED: enter an API Key or configure a local model first.")
             else:
                 wiki_prompt = (
                     f"Analizza e riassumi in modo chiaro e strutturato questa voce di Wikipedia:\n"
@@ -2748,7 +2923,7 @@ with tab_tracker:
         prod_name = c1.text_input("Product", placeholder="e.g. NVMe SSD 1TB")
         prod_link_or_asin = c2.text_input(
             "Amazon URL or ASIN (optional)",
-            placeholder="https://www.amazon.it/dp/B0... or B0...",
+            placeholder="[https://www.amazon.it/dp/B0](https://www.amazon.it/dp/B0)... or B0...",
         )
         target_price = c3.number_input("Target (€)", min_value=0.5, max_value=20000.0, value=99.0, step=1.0)
 
@@ -2799,7 +2974,10 @@ with tab_tracker:
         if filter_query and filter_query not in p.lower():
             continue
         p_info = st.session_state.price_items[p]
-        p_latest = p_info["history"][-1]["prezzo"]
+        p_hist = p_info.get("history") or []
+        if not p_hist:
+            continue
+        p_latest = p_hist[-1]["prezzo"]
         if only_hit_target and p_latest > p_info["target"]:
             continue
         visible_prod_names.append(p)
@@ -2835,7 +3013,7 @@ with tab_tracker:
         info_cols = st.columns(2)
         if item.get("asin"):
             info_cols[0].markdown(f"**ASIN:** `{item['asin']}`")
-        if item.get("keepa_url"):
+        if item.get("keepa_url") and _is_safe_url(item["keepa_url"]):
             info_cols[1].markdown(f"**Keepa:** [Open Keepa chart]({item['keepa_url']})")
         elif item.get("url"):
             info_cols[0].markdown(f"**Link/Ref:** `{item['url']}`")
@@ -2846,7 +3024,7 @@ with tab_tracker:
         with col_a:
             if st.button("ANALYZE WITH AI", use_container_width=True):
                 if not has_any_provider_key:
-                    st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
+                    st.warning("ACCESS DENIED: enter an API Key or configure a local model first.")
                 else:
                     advice_prompt = (
                         f"Analyze product '{selected_prod}' (ASIN: {item.get('asin') or 'n/a'}): "
@@ -2885,7 +3063,7 @@ with tab_tracker:
             p_b = cmp2.selectbox("Product B", all_prod_names, index=1, key="cmp_b")
             if st.button("COMPARE A vs B", use_container_width=True):
                 if not has_any_provider_key:
-                    st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
+                    st.warning("ACCESS DENIED: enter an API Key or configure a local model first.")
                 elif p_a == p_b:
                     st.warning("Select two different products.")
                 else:
