@@ -3,6 +3,7 @@ import datetime
 import json
 import mimetypes
 import re
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -60,6 +61,12 @@ IMAGE_MODELS = {
     "Gemini Nano Banana 3 (Alta Qualità)": "gemini-nano-banana-3",
     "Gemini 3.1 Flash Image (Bilanciato)": "gemini-3.1-flash-image",
 }
+
+FREE_MODEL_FALLBACK_ORDER = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-4-hydrogen",
+]
 
 
 def _get_tz_name() -> str:
@@ -216,6 +223,29 @@ def _fetch_web_snippets(query: str, lang: str = "it") -> tuple[str, list[dict]]:
     except Exception:
         pass
 
+    try:
+        rss_q = urllib.parse.quote(query)
+        hl = "it" if lang == "it" else "en-US"
+        gl = "IT" if lang == "it" else "US"
+        ceid = "IT:it" if lang == "it" else "US:en"
+        rss_url = f"https://news.google.com/rss/search?q={rss_q}&hl={hl}&gl={gl}&ceid={ceid}"
+        req = urllib.request.Request(rss_url, headers={"User-Agent": "AldosAIViceTerminal/1.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            xml_text = resp.read().decode("utf-8", errors="replace")
+        items = re.findall(r"<item>(.*?)</item>", xml_text, re.DOTALL)[:4]
+        for itm in items:
+            t_m = re.search(r"<title>(.*?)</title>", itm, re.DOTALL)
+            l_m = re.search(r"<link>(.*?)</link>", itm, re.DOTALL)
+            d_m = re.search(r"<pubDate>(.*?)</pubDate>", itm, re.DOTALL)
+            if t_m:
+                clean_title = re.sub(r"<.*?>", "", t_m.group(1)).replace("&amp;", "&").strip()
+                pub_date = d_m.group(1).strip() if d_m else ""
+                snippets.append(f"[News {pub_date}]: {clean_title}")
+                if l_m:
+                    sources.append({"title": clean_title[:70], "uri": l_m.group(1).strip()})
+    except Exception:
+        pass
+
     return "\n".join(snippets).strip(), sources
 
 
@@ -238,7 +268,7 @@ def _load_avatar_source(candidates: list[str], fallback: str) -> str:
 
 # TOP (user) = man | BOTTOM (assistant) = woman
 USER_AVATAR = _load_avatar_source(
-    ["Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png"],
+    ["Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png", Immagine 2026-12-09 221953.png"],
     "🌴",
 )
 ASSISTANT_AVATAR = _load_avatar_source(
@@ -248,7 +278,7 @@ ASSISTANT_AVATAR = _load_avatar_source(
 PAGE_ICON = _load_avatar_source(["logo.png"], "🌴")
 
 st.set_page_config(
-    page_title="YOUR'S PRIVATE AI // VICE TERMINAL",
+    page_title="YOUR'S PRIVATE AI// VICE TERMINAL",
     page_icon=PAGE_ICON,
     layout="wide",
 )
@@ -725,6 +755,9 @@ if "live_search_result" not in st.session_state:
 if "live_search_enabled" not in st.session_state:
     st.session_state.live_search_enabled = False
 
+if "infinite_loop_guard" not in st.session_state:
+    st.session_state.infinite_loop_guard = True
+
 if "generated_images" not in st.session_state:
     st.session_state.generated_images = []
 
@@ -897,6 +930,18 @@ def build_contents(messages: list[dict], limit: int) -> list[types.Content]:
     return contents
 
 
+def _candidate_models(primary_model_id: str) -> list[str]:
+    if not st.session_state.get("infinite_loop_guard", True):
+        return [primary_model_id]
+    ordered = [primary_model_id] + [m for m in FREE_MODEL_FALLBACK_ORDER if m != primary_model_id]
+    return ordered
+
+
+def _is_retryable_error(err: Exception) -> bool:
+    txt = str(err).upper()
+    return any(code in txt for code in ["429", "RESOURCE_EXHAUSTED", "503", "500", "UNAVAILABLE", "404"])
+
+
 def generate_stream(
     client: genai.Client,
     model_id: str,
@@ -906,18 +951,74 @@ def generate_stream(
     use_google_search: bool = False,
 ):
     tools = [types.Tool(google_search=types.GoogleSearch())] if use_google_search else None
-    response_stream = client.models.generate_content_stream(
-        model=model_id,
-        contents=contents,
-        config=types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            temperature=temperature,
-            tools=tools,
-        ),
+    models_to_try = _candidate_models(model_id)
+    last_err: Exception | None = None
+
+    for attempt_round in range(2):
+        for candidate_model in models_to_try:
+            try:
+                response_stream = client.models.generate_content_stream(
+                    model=candidate_model,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_instruction,
+                        temperature=temperature,
+                        tools=tools,
+                    ),
+                )
+                emitted_any = False
+                for chunk in response_stream:
+                    if chunk.text:
+                        emitted_any = True
+                        yield chunk.text
+                if emitted_any:
+                    return
+            except Exception as err:
+                last_err = err
+                if _is_retryable_error(err):
+                    continue
+                raise
+        if attempt_round == 0 and st.session_state.get("infinite_loop_guard", True):
+            time.sleep(2.5)
+
+    if last_err is not None:
+        raise last_err
+
+
+def _call_text_with_fallback(
+    client: genai.Client,
+    model_id: str,
+    contents,
+    system_instruction: str | None = None,
+    temperature: float = 0.25,
+) -> str:
+    models_to_try = _candidate_models(model_id)
+    last_err: Exception | None = None
+    cfg = types.GenerateContentConfig(
+        system_instruction=system_instruction,
+        temperature=temperature,
     )
-    for chunk in response_stream:
-        if chunk.text:
-            yield chunk.text
+    for attempt_round in range(2):
+        for candidate_model in models_to_try:
+            try:
+                resp = client.models.generate_content(
+                    model=candidate_model,
+                    contents=contents,
+                    config=cfg,
+                )
+                txt = (resp.text or "").strip()
+                if txt:
+                    return txt
+            except Exception as err:
+                last_err = err
+                if _is_retryable_error(err):
+                    continue
+                raise
+        if attempt_round == 0 and st.session_state.get("infinite_loop_guard", True):
+            time.sleep(2.5)
+    if last_err is not None:
+        raise last_err
+    return ""
 
 
 def run_live_web_query(
@@ -926,66 +1027,27 @@ def run_live_web_query(
     query: str,
     system_instruction: str,
 ) -> dict:
-    sources: list[dict] = []
-    try:
-        prompt = (
-            f"Answer this general/factual query accurately using live Google Search results, "
-            f"identifying clearly who holds the role or what the current verified facts are as of today "
-            f"({_now_local().strftime('%Y-%m-%d')}):\n\n{query}"
-        )
-        response = client.models.generate_content(
-            model=model_id,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=system_instruction,
-                temperature=0.2,
-                tools=[types.Tool(google_search=types.GoogleSearch())],
-            ),
-        )
-        try:
-            candidates = getattr(response, "candidates", None) or []
-            if candidates:
-                gm = getattr(candidates[0], "grounding_metadata", None)
-                chunks = getattr(gm, "grounding_chunks", None) or []
-                seen_urls: set[str] = set()
-                for ch in chunks:
-                    web = getattr(ch, "web", None)
-                    uri = getattr(web, "uri", None) if web else None
-                    title = getattr(web, "title", None) if web else None
-                    if uri and uri not in seen_urls:
-                        seen_urls.add(uri)
-                        sources.append({"title": title or uri, "uri": uri})
-        except Exception:
-            pass
+    web_context, sources = _fetch_web_snippets(query, lang="it")
+    prompt = (
+        f"Rispondi in modo chiaro, preciso e aggiornato alla domanda: '{query}'.\n"
+        f"Data odierna: {_now_local().strftime('%Y-%m-%d %H:%M')}.\n"
+    )
+    if web_context:
+        prompt += f"\nDati estratti dal web (Wikipedia, DuckDuckGo, News):\n{web_context}\n"
 
-        return {
-            "query": query,
-            "answer": (response.text or "").strip() or "Nessuna risposta ricevuta.",
-            "sources": sources,
-            "time": _format_italian_dt(),
-        }
-    except Exception:
-        web_context, fallback_sources = _fetch_web_snippets(query, lang="it")
-        fallback_prompt = (
-            f"Rispondi in modo chiaro e diretto alla domanda: '{query}'.\n"
-            f"Data odierna: {_now_local().strftime('%Y-%m-%d')}.\n"
-        )
-        if web_context:
-            fallback_prompt += f"\nDati estratti dal web:\n{web_context}\n"
-        fallback_resp = client.models.generate_content(
-            model=model_id,
-            contents=fallback_prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=system_instruction,
-                temperature=0.2,
-            ),
-        )
-        return {
-            "query": query,
-            "answer": (fallback_resp.text or "").strip() or "Nessuna risposta ricevuta.",
-            "sources": fallback_sources,
-            "time": f"{_format_italian_dt()} (Web Fallback)",
-        }
+    answer = _call_text_with_fallback(
+        client=client,
+        model_id=model_id,
+        contents=prompt,
+        system_instruction=system_instruction,
+        temperature=0.2,
+    )
+    return {
+        "query": query,
+        "answer": answer or "Nessuna risposta ricevuta.",
+        "sources": sources,
+        "time": _format_italian_dt(),
+    }
 
 
 def generate_ai_image(
@@ -1031,17 +1093,18 @@ def generate_ai_image(
 
     eng_prompt = prompt.strip()
     try:
-        tr = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
+        tr_text = _call_text_with_fallback(
+            client=client,
+            model_id="gemini-3.5-flash-lite",
             contents=(
                 "Translate and refine this image description into a concise, vivid English prompt "
                 "for an image generator (return ONLY the English prompt, no quotes):\n"
                 f"{prompt.strip()}"
             ),
-            config=types.GenerateContentConfig(temperature=0.3),
+            temperature=0.3,
         )
-        if tr.text and tr.text.strip():
-            eng_prompt = tr.text.strip()
+        if tr_text:
+            eng_prompt = tr_text
     except Exception:
         pass
 
@@ -1143,6 +1206,8 @@ def run_assistant_turn(
 ) -> None:
     effective_user_text = user_text
     wiki_lang = _resolve_wiki_lang(language_choice, user_text)
+    use_search_in_chat = bool(st.session_state.live_search_enabled) and not attachments
+
     if re.search(r"\b(wiki|wikipedia)\b", user_text, re.IGNORECASE) and not attachments:
         wiki_topic = re.sub(
             r"\b(cerca su|su|in|from|search|wiki|wikipedia|dimmi|cosa dice)\b",
@@ -1161,6 +1226,15 @@ def run_assistant_turn(
                     f"[Wikipedia Source: {w_res['title']} ({w_res['lang']}.wikipedia.org) - {w_res['url']}]\n"
                     f"{w_res['extract']}"
                 )
+    elif use_search_in_chat:
+        web_snippets, _ = _fetch_web_snippets(user_text, lang=wiki_lang)
+        if web_snippets:
+            effective_user_text = (
+                f"{user_text}\n\n"
+                f"[LIVE WEB SEARCH DATA - {_now_local().strftime('%Y-%m-%d %H:%M')}]:\n"
+                f"{web_snippets}\n"
+                f"[Use the live web data above to answer accurately and up-to-date.]"
+            )
 
     update_chat_title_if_needed(chat, user_text)
     chat["messages"].append({"role": "user", "content": effective_user_text, "attachments": attachments})
@@ -1178,7 +1252,6 @@ def run_assistant_turn(
     client = get_client(clean_key)
     contents = build_contents(chat["messages"], memory_turns)
     st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
-    use_search_in_chat = bool(st.session_state.live_search_enabled) and not attachments
 
     with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
         try:
@@ -1189,7 +1262,7 @@ def run_assistant_turn(
                     contents,
                     system_instruction,
                     temperature,
-                    use_google_search=use_search_in_chat,
+                    use_google_search=False,
                 )
             )
             if not reply:
@@ -1286,7 +1359,13 @@ with st.sidebar:
     st.session_state.live_search_enabled = st.checkbox(
         "GOOGLE SEARCH LIVE IN CHAT",
         value=st.session_state.live_search_enabled,
-        help="Collega la chat ai risultati web in tempo reale (es. cariche politiche, notizie, fatti recenti).",
+        help="Collega la chat ai risultati web in tempo reale (Wikipedia + DuckDuckGo + News, zero 429).",
+    )
+
+    st.session_state.infinite_loop_guard = st.checkbox(
+        "INFINITE Q&A AUTO-ROTATE",
+        value=st.session_state.infinite_loop_guard,
+        help="Ruota automaticamente tra i modelli gratuiti e riprova in caso di limite temporaneo per fare domande continue.",
     )
 
     st.divider()
@@ -1375,7 +1454,7 @@ with st.sidebar:
     system_instruction = build_effective_system_instruction(base_instruction, language_choice)
 
     temperature = st.slider("CREATIVITY", min_value=0.0, max_value=1.5, value=0.3, step=0.1)
-    memory_turns = st.slider("MEMORY (TURNS)", min_value=2, max_value=12, value=6, step=2)
+    memory_turns = st.slider("MEMORY (TURNS)", min_value=2, max_value=50, value=12, step=2)
 
     st.divider()
     total_chars = sum(len(m.get("content", "")) for m in active_chat["messages"])
@@ -1716,7 +1795,7 @@ with tab_chat:
                             contents,
                             system_instruction,
                             temperature,
-                            use_google_search=bool(st.session_state.live_search_enabled),
+                            use_google_search=False,
                         )
                     )
                     if not reply:
@@ -1814,7 +1893,7 @@ with tab_live_search:
     st.subheader("Live Search // Chi è & Risposte Aggiornate dal Web")
     st.caption(
         "Cerca informazioni in tempo reale sul web (es. 'Chi è il presidente degli Stati Uniti', "
-        "'Chi è il CEO di...', eventi recenti, risultati, fatti attuali) con verifica Google Search e fallback web."
+        "'Chi è il CEO di...', eventi recenti, risultati, fatti attuali) con ricerca web e fallback automatico."
     )
 
     ls_col1, ls_col2 = st.columns([4, 1])
