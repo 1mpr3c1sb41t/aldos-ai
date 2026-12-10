@@ -189,6 +189,36 @@ def search_wikipedia(query: str, lang: str = "it") -> dict:
         return {"ok": False, "error": f"Errore Wikipedia ({safe_lang}): {exc}"}
 
 
+def _fetch_web_snippets(query: str, lang: str = "it") -> tuple[str, list[dict]]:
+    snippets: list[str] = []
+    sources: list[dict] = []
+
+    wiki_res = search_wikipedia(query, lang=lang)
+    if wiki_res.get("ok"):
+        snippets.append(f"[Wikipedia - {wiki_res['title']}]: {wiki_res['extract']}")
+        sources.append({"title": f"Wikipedia: {wiki_res['title']}", "uri": wiki_res["url"]})
+
+    try:
+        ddg_q = urllib.parse.quote(query)
+        ddg_url = f"https://api.duckduckgo.com/?q={ddg_q}&format=json&no_html=1&skip_disambig=1"
+        ddg_data = _http_get_json(ddg_url)
+        abstract = (ddg_data.get("AbstractText") or "").strip()
+        abstract_url = (ddg_data.get("AbstractURL") or "").strip()
+        if abstract:
+            snippets.append(f"[Web Summary]: {abstract}")
+            if abstract_url:
+                sources.append({"title": ddg_data.get("Heading") or "Fonte Web", "uri": abstract_url})
+        for topic in (ddg_data.get("RelatedTopics") or [])[:4]:
+            if isinstance(topic, dict) and topic.get("Text"):
+                snippets.append(f"- {topic['Text']}")
+                if topic.get("FirstURL"):
+                    sources.append({"title": topic["Text"][:60], "uri": topic["FirstURL"]})
+    except Exception:
+        pass
+
+    return "\n".join(snippets).strip(), sources
+
+
 def _load_avatar_source(candidates: list[str], fallback: str) -> str:
     for name in candidates:
         p = BASE_DIR / name
@@ -215,10 +245,10 @@ ASSISTANT_AVATAR = _load_avatar_source(
     ["images.png", "images.png", "images.png", "images.png", "images.png"],
     "🌵",
 )
-PAGE_ICON = ASSISTANT_AVATAR
+PAGE_ICON = _load_avatar_source(["logo.png"], "🌴")
 
 st.set_page_config(
-    page_title="YOUR'S AI// VICE TERMINAL",
+    page_title="YOUR'S PRIVATE AI // VICE TERMINAL",
     page_icon=PAGE_ICON,
     layout="wide",
 )
@@ -896,43 +926,66 @@ def run_live_web_query(
     query: str,
     system_instruction: str,
 ) -> dict:
-    prompt = (
-        f"Answer this general/factual query accurately using live Google Search results, "
-        f"identifying clearly who holds the role or what the current verified facts are as of today "
-        f"({_now_local().strftime('%Y-%m-%d')}):\n\n{query}"
-    )
-    response = client.models.generate_content(
-        model=model_id,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            temperature=0.2,
-            tools=[types.Tool(google_search=types.GoogleSearch())],
-        ),
-    )
     sources: list[dict] = []
     try:
-        candidates = getattr(response, "candidates", None) or []
-        if candidates:
-            gm = getattr(candidates[0], "grounding_metadata", None)
-            chunks = getattr(gm, "grounding_chunks", None) or []
-            seen_urls: set[str] = set()
-            for ch in chunks:
-                web = getattr(ch, "web", None)
-                uri = getattr(web, "uri", None) if web else None
-                title = getattr(web, "title", None) if web else None
-                if uri and uri not in seen_urls:
-                    seen_urls.add(uri)
-                    sources.append({"title": title or uri, "uri": uri})
-    except Exception:
-        pass
+        prompt = (
+            f"Answer this general/factual query accurately using live Google Search results, "
+            f"identifying clearly who holds the role or what the current verified facts are as of today "
+            f"({_now_local().strftime('%Y-%m-%d')}):\n\n{query}"
+        )
+        response = client.models.generate_content(
+            model=model_id,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                temperature=0.2,
+                tools=[types.Tool(google_search=types.GoogleSearch())],
+            ),
+        )
+        try:
+            candidates = getattr(response, "candidates", None) or []
+            if candidates:
+                gm = getattr(candidates[0], "grounding_metadata", None)
+                chunks = getattr(gm, "grounding_chunks", None) or []
+                seen_urls: set[str] = set()
+                for ch in chunks:
+                    web = getattr(ch, "web", None)
+                    uri = getattr(web, "uri", None) if web else None
+                    title = getattr(web, "title", None) if web else None
+                    if uri and uri not in seen_urls:
+                        seen_urls.add(uri)
+                        sources.append({"title": title or uri, "uri": uri})
+        except Exception:
+            pass
 
-    return {
-        "query": query,
-        "answer": (response.text or "").strip() or "Nessuna risposta ricevuta.",
-        "sources": sources,
-        "time": _format_italian_dt(),
-    }
+        return {
+            "query": query,
+            "answer": (response.text or "").strip() or "Nessuna risposta ricevuta.",
+            "sources": sources,
+            "time": _format_italian_dt(),
+        }
+    except Exception:
+        web_context, fallback_sources = _fetch_web_snippets(query, lang="it")
+        fallback_prompt = (
+            f"Rispondi in modo chiaro e diretto alla domanda: '{query}'.\n"
+            f"Data odierna: {_now_local().strftime('%Y-%m-%d')}.\n"
+        )
+        if web_context:
+            fallback_prompt += f"\nDati estratti dal web:\n{web_context}\n"
+        fallback_resp = client.models.generate_content(
+            model=model_id,
+            contents=fallback_prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                temperature=0.2,
+            ),
+        )
+        return {
+            "query": query,
+            "answer": (fallback_resp.text or "").strip() or "Nessuna risposta ricevuta.",
+            "sources": fallback_sources,
+            "time": f"{_format_italian_dt()} (Web Fallback)",
+        }
 
 
 def generate_ai_image(
@@ -942,35 +995,86 @@ def generate_ai_image(
     aspect_ratio: str = "1:1",
 ) -> tuple[list[dict], str]:
     full_prompt = f"{prompt.strip()}\n\nAspect ratio: {aspect_ratio}."
-    response = client.models.generate_content(
-        model=image_model_id,
-        contents=full_prompt,
-        config=types.GenerateContentConfig(
-            response_modalities=["IMAGE", "TEXT"],
-            temperature=0.7,
-        ),
+    try:
+        response = client.models.generate_content(
+            model=image_model_id,
+            contents=full_prompt,
+            config=types.GenerateContentConfig(
+                response_modalities=["IMAGE", "TEXT"],
+                temperature=0.7,
+            ),
+        )
+        images: list[dict] = []
+        notes: list[str] = []
+        candidates = getattr(response, "candidates", None) or []
+        for cand in candidates:
+            content = getattr(cand, "content", None)
+            parts = getattr(content, "parts", None) or []
+            for idx, part in enumerate(parts):
+                inline = getattr(part, "inline_data", None)
+                if inline and getattr(inline, "data", None):
+                    mime = getattr(inline, "mime_type", None) or "image/png"
+                    ext = "jpg" if "jpeg" in mime else ("webp" if "webp" in mime else "png")
+                    images.append(
+                        {
+                            "bytes": inline.data,
+                            "mime_type": mime,
+                            "name": f"aldos_ai_{_now_local().strftime('%Y%m%d_%H%M%S')}_{idx + 1}.{ext}",
+                        }
+                    )
+                elif getattr(part, "text", None):
+                    notes.append(part.text)
+        if images:
+            return images, "\n".join(notes).strip()
+    except Exception:
+        pass
+
+    eng_prompt = prompt.strip()
+    try:
+        tr = client.models.generate_content(
+            model="gemini-3.5-flash-lite",
+            contents=(
+                "Translate and refine this image description into a concise, vivid English prompt "
+                "for an image generator (return ONLY the English prompt, no quotes):\n"
+                f"{prompt.strip()}"
+            ),
+            config=types.GenerateContentConfig(temperature=0.3),
+        )
+        if tr.text and tr.text.strip():
+            eng_prompt = tr.text.strip()
+    except Exception:
+        pass
+
+    ratio_sizes = {
+        "1:1": (1024, 1024),
+        "16:9": (1280, 720),
+        "9:16": (720, 1280),
+        "4:3": (1024, 768),
+        "3:4": (768, 1024),
+    }
+    w, h = ratio_sizes.get(aspect_ratio, (1024, 1024))
+    seed = int(_now_local().strftime("%H%M%S"))
+    encoded = urllib.parse.quote(eng_prompt)
+    img_url = f"https://image.pollinations.ai/prompt/{encoded}?width={w}&height={h}&seed={seed}&nologo=true"
+    req = urllib.request.Request(
+        img_url,
+        headers={"User-Agent": "AldosAIViceTerminal/1.0"},
     )
-    images: list[dict] = []
-    notes: list[str] = []
-    candidates = getattr(response, "candidates", None) or []
-    for cand in candidates:
-        content = getattr(cand, "content", None)
-        parts = getattr(content, "parts", None) or []
-        for idx, part in enumerate(parts):
-            inline = getattr(part, "inline_data", None)
-            if inline and getattr(inline, "data", None):
-                mime = getattr(inline, "mime_type", None) or "image/png"
-                ext = "jpg" if "jpeg" in mime else ("webp" if "webp" in mime else "png")
-                images.append(
-                    {
-                        "bytes": inline.data,
-                        "mime_type": mime,
-                        "name": f"aldos_ai_{_now_local().strftime('%Y%m%d_%H%M%S')}_{idx + 1}.{ext}",
-                    }
-                )
-            elif getattr(part, "text", None):
-                notes.append(part.text)
-    return images, "\n".join(notes).strip()
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        img_bytes = resp.read()
+        mime_type = resp.headers.get("Content-Type", "image/jpeg").split(";")[0].strip()
+
+    ext = "png" if "png" in mime_type else "jpg"
+    return (
+        [
+            {
+                "bytes": img_bytes,
+                "mime_type": mime_type,
+                "name": f"aldos_ai_{_now_local().strftime('%Y%m%d_%H%M%S')}.{ext}",
+            }
+        ],
+        f"Generata tramite fallback gratuito ({w}x{h}) // Prompt: {eng_prompt}",
+    )
 
 
 def format_chat_markdown(messages: list[dict], title: str) -> str:
@@ -1710,7 +1814,7 @@ with tab_live_search:
     st.subheader("Live Search // Chi è & Risposte Aggiornate dal Web")
     st.caption(
         "Cerca informazioni in tempo reale sul web (es. 'Chi è il presidente degli Stati Uniti', "
-        "'Chi è il CEO di...', eventi recenti, risultati, fatti attuali) con verifica Google Search."
+        "'Chi è il CEO di...', eventi recenti, risultati, fatti attuali) con verifica Google Search e fallback web."
     )
 
     ls_col1, ls_col2 = st.columns([4, 1])
