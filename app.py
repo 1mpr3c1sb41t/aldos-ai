@@ -55,6 +55,12 @@ LANGUAGE_WIKI_CODES = {
     "Chinese": "zh",
 }
 
+IMAGE_MODELS = {
+    "Gemini 3.1 Flash-Lite Image (Veloce)": "gemini-3.1-flash-lite-image",
+    "Gemini Nano Banana 3 (Alta Qualità)": "gemini-nano-banana-3",
+    "Gemini 3.1 Flash Image (Bilanciato)": "gemini-3.1-flash-image",
+}
+
 
 def _get_tz_name() -> str:
     tz_choice = st.session_state.get("timezone_choice", "Europe/Rome (Italia)")
@@ -202,17 +208,17 @@ def _load_avatar_source(candidates: list[str], fallback: str) -> str:
 
 # TOP (user) = man | BOTTOM (assistant) = woman
 USER_AVATAR = _load_avatar_source(
-    ["user-avatar.png", "user_avatar.png", "uomo.png", "man.png", "avatar-user.png"],
-    "🕶️",
+    ["Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png"],
+    "🌴",
 )
 ASSISTANT_AVATAR = _load_avatar_source(
-    ["gta-vi.png", "gta_vi.png", "ragazza.png", "woman.png", "assistant-avatar.png"],
-    "⚡",
+    ["images.png", "images.png", "images.png", "images.png", "images.png"],
+    "🌵",
 )
 PAGE_ICON = ASSISTANT_AVATAR
 
 st.set_page_config(
-    page_title="ALDO'S AI // VICE TERMINAL",
+    page_title="YOUR'S AI// VICE TERMINAL",
     page_icon=PAGE_ICON,
     layout="wide",
 )
@@ -683,6 +689,15 @@ if "wiki_result" not in st.session_state:
 if "wiki_error" not in st.session_state:
     st.session_state.wiki_error = ""
 
+if "live_search_result" not in st.session_state:
+    st.session_state.live_search_result = None
+
+if "live_search_enabled" not in st.session_state:
+    st.session_state.live_search_enabled = False
+
+if "generated_images" not in st.session_state:
+    st.session_state.generated_images = []
+
 if "voice_counter" not in st.session_state:
     st.session_state.voice_counter = 0
 
@@ -778,7 +793,8 @@ def build_effective_system_instruction(base_instruction: str, language_choice: s
         "CORE COMPETENCE DOMAINS: Operate seamlessly across Competenze digitali e informatiche, "
         "Competenze linguistiche e comunicative, Competenze analitiche, scientifiche e di ricerca, "
         "and Competenze organizzative e progettuali.",
-        f"USER ORIGIN COUNTRY: {st.session_state.origin_country}. Active timezone: {_get_tz_name()}.",
+        f"USER ORIGIN COUNTRY: {st.session_state.origin_country}. Active timezone: {_get_tz_name()}. "
+        f"Current local date/time: {_now_local().strftime('%Y-%m-%d %H:%M %Z')}.",
     ]
 
     lang_rule = LANGUAGE_MODES.get(language_choice, "")
@@ -857,18 +873,104 @@ def generate_stream(
     contents: list[types.Content],
     system_instruction: str,
     temperature: float,
+    use_google_search: bool = False,
 ):
+    tools = [types.Tool(google_search=types.GoogleSearch())] if use_google_search else None
     response_stream = client.models.generate_content_stream(
         model=model_id,
         contents=contents,
         config=types.GenerateContentConfig(
             system_instruction=system_instruction,
             temperature=temperature,
+            tools=tools,
         ),
     )
     for chunk in response_stream:
         if chunk.text:
             yield chunk.text
+
+
+def run_live_web_query(
+    client: genai.Client,
+    model_id: str,
+    query: str,
+    system_instruction: str,
+) -> dict:
+    prompt = (
+        f"Answer this general/factual query accurately using live Google Search results, "
+        f"identifying clearly who holds the role or what the current verified facts are as of today "
+        f"({_now_local().strftime('%Y-%m-%d')}):\n\n{query}"
+    )
+    response = client.models.generate_content(
+        model=model_id,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            temperature=0.2,
+            tools=[types.Tool(google_search=types.GoogleSearch())],
+        ),
+    )
+    sources: list[dict] = []
+    try:
+        candidates = getattr(response, "candidates", None) or []
+        if candidates:
+            gm = getattr(candidates[0], "grounding_metadata", None)
+            chunks = getattr(gm, "grounding_chunks", None) or []
+            seen_urls: set[str] = set()
+            for ch in chunks:
+                web = getattr(ch, "web", None)
+                uri = getattr(web, "uri", None) if web else None
+                title = getattr(web, "title", None) if web else None
+                if uri and uri not in seen_urls:
+                    seen_urls.add(uri)
+                    sources.append({"title": title or uri, "uri": uri})
+    except Exception:
+        pass
+
+    return {
+        "query": query,
+        "answer": (response.text or "").strip() or "Nessuna risposta ricevuta.",
+        "sources": sources,
+        "time": _format_italian_dt(),
+    }
+
+
+def generate_ai_image(
+    client: genai.Client,
+    image_model_id: str,
+    prompt: str,
+    aspect_ratio: str = "1:1",
+) -> tuple[list[dict], str]:
+    full_prompt = f"{prompt.strip()}\n\nAspect ratio: {aspect_ratio}."
+    response = client.models.generate_content(
+        model=image_model_id,
+        contents=full_prompt,
+        config=types.GenerateContentConfig(
+            response_modalities=["IMAGE", "TEXT"],
+            temperature=0.7,
+        ),
+    )
+    images: list[dict] = []
+    notes: list[str] = []
+    candidates = getattr(response, "candidates", None) or []
+    for cand in candidates:
+        content = getattr(cand, "content", None)
+        parts = getattr(content, "parts", None) or []
+        for idx, part in enumerate(parts):
+            inline = getattr(part, "inline_data", None)
+            if inline and getattr(inline, "data", None):
+                mime = getattr(inline, "mime_type", None) or "image/png"
+                ext = "jpg" if "jpeg" in mime else ("webp" if "webp" in mime else "png")
+                images.append(
+                    {
+                        "bytes": inline.data,
+                        "mime_type": mime,
+                        "name": f"aldos_ai_{_now_local().strftime('%Y%m%d_%H%M%S')}_{idx + 1}.{ext}",
+                    }
+                )
+            elif getattr(part, "text", None):
+                notes.append(part.text)
+    return images, "\n".join(notes).strip()
 
 
 def format_chat_markdown(messages: list[dict], title: str) -> str:
@@ -972,11 +1074,19 @@ def run_assistant_turn(
     client = get_client(clean_key)
     contents = build_contents(chat["messages"], memory_turns)
     st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
+    use_search_in_chat = bool(st.session_state.live_search_enabled) and not attachments
 
     with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
         try:
             reply = st.write_stream(
-                generate_stream(client, model_id, contents, system_instruction, temperature)
+                generate_stream(
+                    client,
+                    model_id,
+                    contents,
+                    system_instruction,
+                    temperature,
+                    use_google_search=use_search_in_chat,
+                )
             )
             if not reply:
                 reply = "No text signal received from the node."
@@ -1068,6 +1178,12 @@ with st.sidebar:
     model_keys = list(AI_MODELS.keys())
     model_label = st.selectbox("AI TIER (FREE)", model_keys, index=0)
     active_model_id = AI_MODELS[model_label]
+
+    st.session_state.live_search_enabled = st.checkbox(
+        "GOOGLE SEARCH LIVE IN CHAT",
+        value=st.session_state.live_search_enabled,
+        help="Collega la chat ai risultati web in tempo reale (es. cariche politiche, notizie, fatti recenti).",
+    )
 
     st.divider()
     st.header("SETTINGS // COUNTRY & TIMEZONE")
@@ -1255,8 +1371,8 @@ status_html = (
 st.markdown(
     f"""
     <div class="vice-header">
-        <div class="vice-title">ALDO'S AI</div>
-        <div class="vice-subtitle">LEONIDA NIGHT TERMINAL // ALL WORLD LANGUAGES // WIKIPEDIA & ZERO-COST CLIENT KEY</div>
+        <div class="vice-title">YOUR'S PRIVATE AI</div>
+        <div class="vice-subtitle">LEONIDA NIGHT TERMINAL // LIVE SEARCH, IMAGE STUDIO, WIKIPEDIA & ALL LANGUAGES</div>
         {status_html}
         <span class="vice-badge">🇮🇹 ITALIA: {_format_italian_dt()}</span>
         <span class="vice-badge">📍 {st.session_state.origin_country.upper()} // {_get_tz_name()}</span>
@@ -1265,7 +1381,13 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-tab_chat, tab_wiki, tab_tracker = st.tabs(["NEURAL CHAT", "WIKIPEDIA // LOOKUP", "PRICE TRACKER // KEEPA"])
+tab_chat, tab_live_search, tab_image_gen, tab_wiki, tab_tracker = st.tabs([
+    "NEURAL CHAT",
+    "LIVE SEARCH // CHI È & WEB",
+    "IMAGE STUDIO // GENERA IMMAGINI",
+    "WIKIPEDIA // LOOKUP",
+    "PRICE TRACKER // KEEPA",
+])
 
 with tab_chat:
     b_col1, b_col2, b_col3, b_col4, b_col5 = st.columns(5)
@@ -1418,7 +1540,7 @@ with tab_chat:
 
     if st.session_state.raw_truth_output:
         st.markdown(
-            f"""
+            """
             <div class="raw-truth-box">
                 <div class="vice-subtitle" style="margin-top:0; color:#ff77b5;">RAW TRUTH // UNFILTERED</div>
             </div>
@@ -1429,7 +1551,7 @@ with tab_chat:
 
     if st.session_state.session_dossier:
         st.markdown(
-            f"""
+            """
             <div class="blackops-box">
                 <div class="vice-subtitle" style="margin-top:0;">OPERATIONAL DOSSIER // SESSION</div>
             </div>
@@ -1440,7 +1562,7 @@ with tab_chat:
 
     if st.session_state.what_if_output:
         st.markdown(
-            f"""
+            """
             <div class="blackops-box">
                 <div class="vice-subtitle" style="margin-top:0;">WHAT-IF LAB // 3 SCENARIOS</div>
             </div>
@@ -1451,7 +1573,7 @@ with tab_chat:
 
     if st.session_state.skill_map_output:
         st.markdown(
-            f"""
+            """
             <div class="blackops-box">
                 <div class="vice-subtitle" style="margin-top:0;">4 COMPETENZE // MATRIX</div>
             </div>
@@ -1484,7 +1606,14 @@ with tab_chat:
             with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
                 try:
                     reply = st.write_stream(
-                        generate_stream(client, active_model_id, contents, system_instruction, temperature)
+                        generate_stream(
+                            client,
+                            active_model_id,
+                            contents,
+                            system_instruction,
+                            temperature,
+                            use_google_search=bool(st.session_state.live_search_enabled),
+                        )
                     )
                     if not reply:
                         reply = "No text signal received from the node."
@@ -1576,6 +1705,183 @@ with tab_chat:
                 temperature,
                 language_choice,
             )
+
+with tab_live_search:
+    st.subheader("Live Search // Chi è & Risposte Aggiornate dal Web")
+    st.caption(
+        "Cerca informazioni in tempo reale sul web (es. 'Chi è il presidente degli Stati Uniti', "
+        "'Chi è il CEO di...', eventi recenti, risultati, fatti attuali) con verifica Google Search."
+    )
+
+    ls_col1, ls_col2 = st.columns([4, 1])
+    live_query = ls_col1.text_input(
+        "Domanda o ricerca generale",
+        placeholder="Es. Chi è il presidente degli Stati Uniti? / Chi ha vinto l'ultimo...",
+        key="live_search_input",
+    )
+    with ls_col2:
+        st.write("")
+        st.write("")
+        live_search_clicked = st.button("CERCA ORA", use_container_width=True, key="btn_live_search")
+
+    q_presets = st.columns(3)
+    quick_live_q = ""
+    if q_presets[0].button("Presidente Stati Uniti", use_container_width=True):
+        quick_live_q = "Chi è l'attuale Presidente degli Stati Uniti e da quando è in carica?"
+    if q_presets[1].button("Presidente Consiglio Italia", use_container_width=True):
+        quick_live_q = "Chi è l'attuale Presidente del Consiglio dei Ministri in Italia?"
+    if q_presets[2].button("Ultime Notizie Mondo", use_container_width=True):
+        quick_live_q = "Quali sono le principali notizie internazionali di oggi?"
+
+    chosen_live_q = quick_live_q or (live_query.strip() if live_search_clicked else "")
+    if chosen_live_q:
+        if not clean_key:
+            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
+        else:
+            with st.spinner("Ricerca web in corso..."):
+                try:
+                    client = get_client(clean_key)
+                    st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
+                    st.session_state.live_search_result = run_live_web_query(
+                        client, active_model_id, chosen_live_q, system_instruction
+                    )
+                except Exception as e:
+                    st.error(f"Errore Live Search: {e}")
+
+    ls_res = st.session_state.live_search_result
+    if isinstance(ls_res, dict) and ls_res.get("answer"):
+        st.markdown(
+            f"""
+            <div class="blackops-box">
+                <div class="vice-subtitle" style="margin-top:0;">LIVE WEB ANSWER // {ls_res.get('time', '')}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.markdown(f"**Domanda:** {ls_res['query']}")
+        st.markdown(ls_res["answer"])
+        if ls_res.get("sources"):
+            with st.expander("Fonti Web Verificate"):
+                for src in ls_res["sources"]:
+                    st.markdown(f"- [{src['title']}]({src['uri']})")
+
+        if st.button("SALVA RISPOSTA IN NEURAL CHAT", use_container_width=True, key="push_live_to_chat"):
+            update_chat_title_if_needed(active_chat, ls_res["query"])
+            active_chat["messages"].append({"role": "user", "content": ls_res["query"], "attachments": []})
+            active_chat["messages"].append({"role": "assistant", "content": ls_res["answer"]})
+            st.success("Domanda e risposta aggiunte a NEURAL CHAT.")
+
+with tab_image_gen:
+    st.subheader("Image Studio // Genera Immagini con AI")
+    st.caption(
+        "Descrivi l'immagine che vuoi creare (in italiano, inglese o qualsiasi lingua), scegli modello e formato, "
+        "oppure invia l'immagine generata direttamente nella Neural Chat."
+    )
+
+    img_prompt = st.text_area(
+        "Descrizione dell'immagine (Prompt)",
+        placeholder="Es. Una auto sportiva cyberpunk al tramonto a Miami con luci neon rosa e ciano, stile fotorealistico 4K...",
+        height=100,
+        key="img_studio_prompt",
+    )
+
+    ic1, ic2, ic3 = st.columns([2, 1, 1])
+    img_model_label = ic1.selectbox("Modello Immagini", list(IMAGE_MODELS.keys()), index=0)
+    img_aspect = ic2.selectbox("Formato (Aspect Ratio)", ["1:1", "16:9", "9:16", "4:3", "3:4"], index=0)
+    with ic3:
+        st.write("")
+        st.write("")
+        gen_img_clicked = st.button("GENERA IMMAGINE", use_container_width=True, key="btn_gen_img")
+
+    if gen_img_clicked:
+        if not clean_key:
+            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
+        elif not img_prompt.strip():
+            st.warning("Scrivi prima una descrizione per l'immagine da generare.")
+        else:
+            with st.spinner("Generazione immagine in corso..."):
+                try:
+                    client = get_client(clean_key)
+                    st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
+                    imgs, img_notes = generate_ai_image(
+                        client,
+                        IMAGE_MODELS[img_model_label],
+                        img_prompt.strip(),
+                        aspect_ratio=img_aspect,
+                    )
+                    if imgs:
+                        for item_img in imgs:
+                            st.session_state.generated_images.insert(
+                                0,
+                                {
+                                    "bytes": item_img["bytes"],
+                                    "mime_type": item_img["mime_type"],
+                                    "name": item_img["name"],
+                                    "prompt": img_prompt.strip(),
+                                    "aspect": img_aspect,
+                                    "time": _format_italian_dt(),
+                                    "notes": img_notes,
+                                },
+                            )
+                        st.success("Immagine generata!")
+                    else:
+                        st.warning(
+                            img_notes
+                            or "Il modello non ha restituito file immagine. Prova a riformulare la descrizione o cambia modello."
+                        )
+                except Exception as e:
+                    error_text = str(e)
+                    if "429" in error_text or "RESOURCE_EXHAUSTED" in error_text:
+                        st.error("QUOTA LIMIT [429]: attendi circa 60 secondi e riprova.")
+                    else:
+                        st.error(f"Errore generazione immagine: {error_text}")
+
+    if st.session_state.generated_images:
+        if st.button("SVUOTA GALLERIA IMMAGINI", key="clear_img_gallery"):
+            st.session_state.generated_images = []
+            st.rerun()
+
+        for g_idx, g_item in enumerate(st.session_state.generated_images):
+            st.markdown(
+                f"""
+                <div class="blackops-box">
+                    <div class="vice-subtitle" style="margin-top:0;">RENDER #{len(st.session_state.generated_images) - g_idx} // {g_item['aspect']} // {g_item['time']}</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            st.image(g_item["bytes"], caption=g_item["prompt"], use_container_width=True)
+            if g_item.get("notes"):
+                st.caption(g_item["notes"])
+
+            dl_col, chat_col = st.columns(2)
+            with dl_col:
+                st.download_button(
+                    "SCARICA IMMAGINE",
+                    data=g_item["bytes"],
+                    file_name=g_item["name"],
+                    mime=g_item["mime_type"],
+                    key=f"dl_gen_img_{g_idx}",
+                    use_container_width=True,
+                )
+            with chat_col:
+                if st.button("INVIA IN NEURAL CHAT", key=f"send_gen_img_{g_idx}", use_container_width=True):
+                    update_chat_title_if_needed(active_chat, f"Img: {g_item['prompt']}")
+                    active_chat["messages"].append(
+                        {
+                            "role": "user",
+                            "content": f"Immagine generata: {g_item['prompt']}",
+                            "attachments": [
+                                {
+                                    "kind": "image",
+                                    "name": g_item["name"],
+                                    "mime_type": g_item["mime_type"],
+                                    "bytes": g_item["bytes"],
+                                }
+                            ],
+                        }
+                    )
+                    st.success("Immagine aggiunta a NEURAL CHAT.")
 
 with tab_wiki:
     st.subheader("Wikipedia // Knowledge Lookup")
