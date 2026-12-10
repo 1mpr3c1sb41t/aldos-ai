@@ -496,7 +496,7 @@ GEMINI_CSS = """
     --gem-blue: #8ab4f8;
     --gem-blue-bright: #4285f4;
     --gem-blue-deep: #1a73e8;
-    --gem-blue-tint: rgba(138, 180, 248, 0.11);
+    --gem-blue-tint: rgba(138, 180, 248, 0.12);
 }
 
 html, body, .stApp {
@@ -511,7 +511,7 @@ html, body, .stApp {
 
 .main .block-container {
     max-width: 1280px;
-    padding-top: 1.2rem;
+    padding-top: 1.15rem;
     padding-bottom: 2.2rem;
     padding-left: 1.5rem;
     padding-right: 1.5rem;
@@ -528,17 +528,17 @@ section[data-testid="stSidebar"] h3 {
     font-family: 'Google Sans', 'Plus Jakarta Sans', sans-serif;
     font-weight: 700;
     color: var(--gem-blue) !important;
-    font-size: 0.86rem !important;
+    font-size: 0.84rem !important;
     letter-spacing: 0.5px;
     text-transform: uppercase;
 }
 
 .gemini-header {
-    max-width: 960px;
-    margin: 0 auto 1rem auto;
+    max-width: 980px;
+    margin: 0 auto 0.95rem auto;
     background-color: var(--gem-surface);
     border: 1px solid var(--gem-border);
-    padding: 0.95rem 1.25rem;
+    padding: 0.9rem 1.2rem;
     border-radius: 18px;
 }
 
@@ -564,7 +564,7 @@ section[data-testid="stSidebar"] h3 {
 
 .gemini-title {
     font-family: 'Google Sans', 'Plus Jakarta Sans', sans-serif;
-    font-size: 1.55rem;
+    font-size: 1.5rem;
     font-weight: 600;
     letter-spacing: -0.2px;
     line-height: 1.15;
@@ -586,7 +586,7 @@ section[data-testid="stSidebar"] h3 {
     font-size: 0.72rem;
     font-weight: 500;
     padding: 0.2rem 0.65rem;
-    margin-top: 0.5rem;
+    margin-top: 0.45rem;
     margin-right: 0.4rem;
     border: 1px solid var(--gem-border);
     color: var(--gem-text);
@@ -607,32 +607,39 @@ section[data-testid="stSidebar"] h3 {
     border: 1px solid rgba(138, 180, 248, 0.35);
     border-left: 3px solid var(--gem-blue);
     border-radius: 14px;
-    padding: 0.85rem 1.05rem;
-    margin: 0.65rem 0 0.9rem 0;
+    padding: 0.8rem 1rem;
+    margin: 0.6rem 0 0.85rem 0;
 }
 
-.gemini-dock-card {
-    background-color: var(--gem-surface);
-    border: 1px solid rgba(138, 180, 248, 0.42);
-    border-radius: 22px;
-    padding: 0.65rem 0.85rem 0.45rem 0.85rem;
+.gemini-composer-box {
+    background-color: #1e1f20;
+    border: 1px solid rgba(138, 180, 248, 0.45);
+    border-radius: 26px;
+    padding: 0.75rem 0.95rem 0.55rem 0.95rem;
     margin-top: 0.55rem;
     margin-bottom: 0.35rem;
 }
 
-.gemini-dock-top {
+.gemini-composer-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    margin-bottom: 0.35rem;
+    padding-bottom: 0.45rem;
+    margin-bottom: 0.45rem;
+    border-bottom: 1px solid rgba(138, 180, 248, 0.16);
 }
 
-.gemini-dock-label {
+.gemini-composer-tag {
     font-size: 0.74rem;
     font-weight: 600;
     color: var(--gem-blue);
-    letter-spacing: 0.2px;
+}
+
+.gemini-sidebar-footer-model {
+    margin-top: 0.65rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--gem-border);
 }
 
 div[data-testid="stTabs"] [data-baseweb="tab-list"] {
@@ -699,13 +706,13 @@ div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] img {
 
 .stButton > button, .stDownloadButton > button {
     font-family: 'Google Sans', 'Plus Jakarta Sans', sans-serif !important;
-    font-size: 0.82rem !important;
+    font-size: 0.81rem !important;
     font-weight: 500 !important;
     color: var(--gem-text) !important;
     background-color: var(--gem-surface-2) !important;
     border: 1px solid rgba(138, 180, 248, 0.28) !important;
     border-radius: 999px !important;
-    min-height: 2.35rem;
+    min-height: 2.3rem;
 }
 
 .stButton > button:hover, .stDownloadButton > button:hover {
@@ -727,7 +734,7 @@ div[data-testid="stChatInput"] {
 div[data-testid="stChatInput"] > div {
     background-color: #16181c !important;
     border: 1px solid rgba(138, 180, 248, 0.48) !important;
-    border-radius: 20px !important;
+    border-radius: 22px !important;
 }
 
 div[data-testid="stChatInput"] > div:focus-within {
@@ -738,10 +745,13 @@ div[data-testid="stChatInput"] > div:focus-within {
 div[data-testid="stChatInput"] textarea,
 div[data-testid="stTextInput"] input,
 div[data-testid="stTextArea"] textarea {
-    background-color: transparent !important;
     color: var(--gem-text) !important;
     font-family: 'Google Sans', 'Plus Jakarta Sans', sans-serif !important;
     font-size: 0.95rem !important;
+}
+
+div[data-testid="stChatInput"] textarea {
+    background-color: transparent !important;
 }
 
 div[data-testid="stTextInput"] input,
@@ -798,9 +808,9 @@ div[data-testid="stMetricValue"] {
         padding: 0.18rem 0.55rem;
     }
 
-    .gemini-dock-card {
-        padding: 0.55rem 0.65rem 0.4rem 0.65rem;
-        border-radius: 18px;
+    .gemini-composer-box {
+        padding: 0.6rem 0.65rem 0.45rem 0.65rem;
+        border-radius: 20px;
     }
 
     div[data-testid="stChatMessage"] {
@@ -829,7 +839,7 @@ div[data-testid="stMetricValue"] {
         font-size: 0.78rem !important;
         padding-left: 0.5rem !important;
         padding-right: 0.5rem !important;
-        min-height: 2.55rem;
+        min-height: 2.5rem;
     }
 
     div[data-testid="stMetricValue"] {
@@ -842,6 +852,7 @@ div[data-testid="stMetricValue"] {
 st.markdown(GEMINI_CSS, unsafe_allow_html=True)
 
 AI_MODELS = {
+    "Auto": "gemini-3.5-flash-lite",
     "Free // Gemini 3.5 Flash-Lite (Light)": "gemini-3.5-flash-lite",
     "Free // Gemini 3.8 Flash (Balanced)": "gemini-3.8-flash",
     "Free // Gemini 4 Hydrogen (Fast)": "gemini-4-hydrogen",
@@ -919,6 +930,7 @@ PRESETS = {
 }
 
 DEFAULT_QUICK_ACTIONS = {
+    "Risposte brevi": "Give a short, direct, concise answer (3-4 lines max) to the last topic or message in the same language.",
     "3 Bullets": "Summarize the last topic or attached file into 3 clear bullet points in the same language.",
     "Simple": "Explain the last topic simply with a practical example in the same language.",
     "Bug / Fix": "Inspect the last code or text, find issues/bugs, and improve it in the same language.",
@@ -926,6 +938,7 @@ DEFAULT_QUICK_ACTIONS = {
 }
 
 COMPETENCE_QUICK_ACTIONS = {
+    "Risposte brevi": "Give a short, direct, concise answer (3-4 lines max) in the same language.",
     "Digitali & IT": (
         "Apply 'Competenze digitali e informatiche' to the last message/file/code: provide technical diagnosis, "
         "clean implementation/fix, and practical verification steps."
@@ -951,36 +964,42 @@ QUICK_ACTIONS_BY_PRESET = {
     "Competenze analitiche, scientifiche e di ricerca": COMPETENCE_QUICK_ACTIONS,
     "Competenze organizzative e progettuali": COMPETENCE_QUICK_ACTIONS,
     "STEM-Tutor // Math & Physics": {
+        "Risposte brevi": "Give a short, direct answer with the key formula and result in the same language.",
         "Steps & Formula": "Solve or explain the last problem/topic showing LaTeX formulas, intermediate steps, and verified final result.",
         "Similar Problem": "Create a similar problem of equal difficulty with a step-by-step solution at the end.",
         "Study Map": "Create a clean summary map of key concepts and formulas from the last topic or file.",
         "Check Errors": "Check the last work, text, or photo for math, conceptual, or unit errors and show the fix.",
     },
     "Study-Coach // All Subjects": {
+        "Risposte brevi": "Give a short, direct summary in 3-4 lines in the same language.",
         "Key Summary": "Write a clear, structured summary of the key points from the last topic or file.",
         "Quiz Questions": "Ask 4 review/exam questions on the last topic, then provide the key answer points.",
         "Study Map": "Create a structured outline of key concepts, dates/names/formulas, and connections.",
         "Simple": "Explain the last topic in plain terms with a concrete example.",
     },
     "Match-Analyst // Football & Odds": {
+        "Risposte brevi": "Give a short, direct take in 3-4 lines in the same language.",
         "Match Read": "Analyze the last match or scenario highlighting form, tempo, and key factors.",
         "Goal Markets": "Evaluate goal markets (Over/Under, BTTS) and key variables realistically.",
         "Key Factors": "List the 4 main factors that could decide the match.",
         "Flash Take": "Give a quick, direct summary in a few lines.",
     },
     "Prompt-Forge // Prompt Builder": {
+        "Risposte brevi": "Give a short, ready-to-use prompt in the same language.",
         "Pro Prompt": "Turn the last request into a clear, structured, high-impact prompt.",
         "Short Version": "Create a compact, direct version of the prompt.",
         "Add Constraints": "Enrich the prompt with constraints, quality criteria, and edge cases.",
         "JSON Format": "Rewrite the prompt requesting a structured JSON output.",
     },
     "Code-Hacker // Programming": {
+        "Risposte brevi": "Give a short, direct fix or explanation in the same language.",
         "Find Bugs": "Find bugs, logic errors, or edge cases in the last code and show the fix.",
         "Optimize": "Optimize the last code for readability, cleanliness, and performance.",
         "Add Comments": "Return the last code with clear, concise comments.",
         "Usage / Tests": "Show a practical usage example or test cases for the last code.",
     },
     "Optic-Scanner // Photos & PDFs": {
+        "Risposte brevi": "Give a short, direct summary of the attachment in 3-4 lines.",
         "Extract Data": "Extract and organize key data, text, or numbers cleanly from the last attachment.",
         "Summary": "Summarize the last document or image clearly and concisely.",
         "Red Flags": "Point out ambiguities, illegible parts, or critical details in the attachment.",
@@ -1083,6 +1102,21 @@ if "raw_truth_output" not in st.session_state:
 
 if "skill_map_output" not in st.session_state:
     st.session_state.skill_map_output = ""
+
+if "selected_model_label" not in st.session_state:
+    st.session_state.selected_model_label = "Auto"
+
+
+def _sync_model_from_top() -> None:
+    st.session_state.selected_model_label = st.session_state.model_select_top
+
+
+def _sync_model_from_bottom() -> None:
+    st.session_state.selected_model_label = st.session_state.model_select_bottom
+
+
+def _sync_model_from_bar() -> None:
+    st.session_state.selected_model_label = st.session_state.model_select_bar
 
 
 def get_active_chat() -> dict:
@@ -1581,6 +1615,9 @@ def run_assistant_turn(
 
 
 active_chat = get_active_chat()
+model_keys = list(AI_MODELS.keys())
+if st.session_state.selected_model_label not in model_keys:
+    st.session_state.selected_model_label = model_keys[0]
 
 with st.sidebar:
     st.header("CHAT HISTORY")
@@ -1646,9 +1683,14 @@ with st.sidebar:
         help="Free key from aistudio.google.com; stays only in your browser session.",
     )
 
-    model_keys = list(AI_MODELS.keys())
-    model_label = st.selectbox("AI TIER (FREE)", model_keys, index=0)
-    active_model_id = AI_MODELS[model_label]
+    top_model_idx = model_keys.index(st.session_state.selected_model_label)
+    st.selectbox(
+        "AI TIER (FREE)",
+        model_keys,
+        index=top_model_idx,
+        key="model_select_top",
+        on_change=_sync_model_from_top,
+    )
 
     st.session_state.live_search_enabled = st.checkbox(
         "GOOGLE SEARCH LIVE IN CHAT",
@@ -1848,13 +1890,26 @@ with st.sidebar:
             except Exception as e:
                 st.error(f"Invalid backup: {e}")
 
+    st.markdown('<div class="gemini-sidebar-footer-model"></div>', unsafe_allow_html=True)
+    bottom_model_idx = model_keys.index(st.session_state.selected_model_label)
+    st.selectbox(
+        "MODELLO // IN BASSO A SINISTRA",
+        model_keys,
+        index=bottom_model_idx,
+        key="model_select_bottom",
+        on_change=_sync_model_from_bottom,
+    )
+
+active_model_label = st.session_state.selected_model_label
+active_model_id = AI_MODELS[active_model_label]
+
 clean_key = api_key.strip()
 if clean_key != st.session_state.active_key:
     get_client.clear()
     st.session_state.active_key = clean_key
 
 status_html = (
-    f'<span class="gemini-badge online">● Online // {active_model_id} // {language_choice}</span>'
+    f'<span class="gemini-badge online">● Online // {active_model_label} // {language_choice}</span>'
     if clean_key
     else f'<span class="gemini-badge">▲ Standby // Enter Gemini API Key // {language_choice}</span>'
 )
@@ -2117,7 +2172,15 @@ with tab_chat:
                 except Exception as e:
                     st.error(f"SYSTEM ERROR: {e}")
 
-    st.markdown('<div class="gemini-dock-card"><div class="gemini-dock-top"><span class="gemini-dock-label">AZIONI RAPIDE & VOCE // GEMINI BAR</span></div>', unsafe_allow_html=True)
+    st.markdown(
+        """
+        <div class="gemini-composer-box">
+            <div class="gemini-composer-top">
+                <span class="gemini-composer-tag">GEMINI COMPOSER // RISPOSTE BREVI · AZIONI · VOICE INPUT</span>
+            </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     active_quick_actions = QUICK_ACTIONS_BY_PRESET.get(preset_choice, DEFAULT_QUICK_ACTIONS)
     q_cols = st.columns(len(active_quick_actions))
@@ -2132,30 +2195,46 @@ with tab_chat:
             ):
                 triggered_quick_prompt = q_prompt
 
-    with st.expander("🎙️ Voice Input", expanded=False):
-        voice_data = st.audio_input("Record voice message", key=f"voice_rec_{st.session_state.voice_counter}")
-        if voice_data is not None and st.button("SEND VOICE", use_container_width=True):
-            if not clean_key:
-                st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
-            else:
-                audio_att = [{
-                    "kind": "audio",
-                    "name": "voice_message.wav",
-                    "mime_type": voice_data.type or "audio/wav",
-                    "bytes": voice_data.getvalue(),
-                }]
-                st.session_state.voice_counter += 1
-                run_assistant_turn(
-                    active_chat,
-                    "Listen to this voice message and reply clearly in the same language (or requested language).",
-                    audio_att,
-                    clean_key,
-                    active_model_id,
-                    memory_turns,
-                    system_instruction,
-                    temperature,
-                    language_choice,
-                )
+    bar_col1, bar_col2 = st.columns([1.4, 2.6])
+    with bar_col1:
+        bar_model_idx = model_keys.index(st.session_state.selected_model_label)
+        st.selectbox(
+            "Modalità / Modello",
+            model_keys,
+            index=bar_model_idx,
+            key="model_select_bar",
+            label_visibility="collapsed",
+            on_change=_sync_model_from_bar,
+        )
+    with bar_col2:
+        voice_data = st.audio_input(
+            "🎙️ Voice Input",
+            key=f"voice_rec_{st.session_state.voice_counter}",
+            label_visibility="collapsed",
+        )
+
+    if voice_data is not None and st.button("🎙️ INVIA MESSAGGIO VOCALE", use_container_width=True):
+        if not clean_key:
+            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
+        else:
+            audio_att = [{
+                "kind": "audio",
+                "name": "voice_message.wav",
+                "mime_type": voice_data.type or "audio/wav",
+                "bytes": voice_data.getvalue(),
+            }]
+            st.session_state.voice_counter += 1
+            run_assistant_turn(
+                active_chat,
+                "Listen to this voice message and reply clearly in the same language (or requested language).",
+                audio_att,
+                clean_key,
+                active_model_id,
+                memory_turns,
+                system_instruction,
+                temperature,
+                language_choice,
+            )
 
     submission = st.chat_input(
         "Chiedi a Gemini",
