@@ -489,13 +489,14 @@ GEMINI_CSS = """
     --gem-bg: #131314;
     --gem-surface: #1e1f20;
     --gem-surface-2: #282a2c;
-    --gem-hover: #333537;
+    --gem-hover: #30343a;
     --gem-border: #3c4043;
     --gem-text: #e3e3e3;
     --gem-muted: #9aa0a6;
     --gem-blue: #8ab4f8;
-    --gem-purple: #c58af9;
-    --gem-grad: linear-gradient(90deg, #4285f4 0%, #9b72cb 50%, #d96570 100%);
+    --gem-blue-bright: #4285f4;
+    --gem-blue-deep: #1a73e8;
+    --gem-blue-tint: rgba(138, 180, 248, 0.11);
 }
 
 html, body, .stApp {
@@ -510,10 +511,10 @@ html, body, .stApp {
 
 .main .block-container {
     max-width: 1280px;
-    padding-top: 1.35rem;
-    padding-bottom: 2.5rem;
-    padding-left: 1.6rem;
-    padding-right: 1.6rem;
+    padding-top: 1.2rem;
+    padding-bottom: 2.2rem;
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
 }
 
 section[data-testid="stSidebar"] {
@@ -526,18 +527,19 @@ section[data-testid="stSidebar"] h2,
 section[data-testid="stSidebar"] h3 {
     font-family: 'Google Sans', 'Plus Jakarta Sans', sans-serif;
     font-weight: 700;
-    color: var(--gem-text) !important;
-    font-size: 0.92rem !important;
-    letter-spacing: 0.4px;
+    color: var(--gem-blue) !important;
+    font-size: 0.86rem !important;
+    letter-spacing: 0.5px;
     text-transform: uppercase;
 }
 
 .gemini-header {
+    max-width: 960px;
+    margin: 0 auto 1rem auto;
     background-color: var(--gem-surface);
     border: 1px solid var(--gem-border);
-    padding: 1rem 1.3rem;
-    margin-bottom: 1rem;
-    border-radius: 16px;
+    padding: 0.95rem 1.25rem;
+    border-radius: 18px;
 }
 
 .gemini-brand-row {
@@ -547,22 +549,22 @@ section[data-testid="stSidebar"] h3 {
 }
 
 .gemini-brand-logo {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
     object-fit: contain;
     border-radius: 50%;
-    flex: 0 0 30px;
+    flex: 0 0 28px;
 }
 
 .gemini-brand-glyph {
-    font-size: 1.5rem;
+    font-size: 1.45rem;
     line-height: 1;
     color: var(--gem-blue);
 }
 
 .gemini-title {
     font-family: 'Google Sans', 'Plus Jakarta Sans', sans-serif;
-    font-size: 1.65rem;
+    font-size: 1.55rem;
     font-weight: 600;
     letter-spacing: -0.2px;
     line-height: 1.15;
@@ -574,7 +576,7 @@ section[data-testid="stSidebar"] h3 {
     font-family: 'Plus Jakarta Sans', sans-serif;
     font-size: 0.8rem;
     color: var(--gem-muted);
-    margin-top: 0.3rem;
+    margin-top: 0.25rem;
     word-break: break-word;
 }
 
@@ -583,8 +585,8 @@ section[data-testid="stSidebar"] h3 {
     font-family: 'Plus Jakarta Sans', sans-serif;
     font-size: 0.72rem;
     font-weight: 500;
-    padding: 0.22rem 0.65rem;
-    margin-top: 0.55rem;
+    padding: 0.2rem 0.65rem;
+    margin-top: 0.5rem;
     margin-right: 0.4rem;
     border: 1px solid var(--gem-border);
     color: var(--gem-text);
@@ -597,38 +599,71 @@ section[data-testid="stSidebar"] h3 {
 .gemini-badge.online {
     border-color: rgba(138, 180, 248, 0.55);
     color: var(--gem-blue);
-    background-color: rgba(138, 180, 248, 0.1);
+    background-color: var(--gem-blue-tint);
 }
 
-.blackops-box {
+.gemini-info-box {
     background-color: var(--gem-surface);
-    border: 1px solid var(--gem-border);
+    border: 1px solid rgba(138, 180, 248, 0.35);
     border-left: 3px solid var(--gem-blue);
-    border-radius: 12px;
-    padding: 0.9rem 1.1rem;
-    margin: 0.75rem 0 1rem 0;
+    border-radius: 14px;
+    padding: 0.85rem 1.05rem;
+    margin: 0.65rem 0 0.9rem 0;
 }
 
-.raw-truth-box {
+.gemini-dock-card {
     background-color: var(--gem-surface);
-    border: 1px solid rgba(217, 101, 112, 0.55);
-    border-left: 3px solid #d96570;
-    border-radius: 12px;
-    padding: 0.9rem 1.1rem;
-    margin: 0.75rem 0 1rem 0;
+    border: 1px solid rgba(138, 180, 248, 0.42);
+    border-radius: 22px;
+    padding: 0.65rem 0.85rem 0.45rem 0.85rem;
+    margin-top: 0.55rem;
+    margin-bottom: 0.35rem;
+}
+
+.gemini-dock-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+}
+
+.gemini-dock-label {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--gem-blue);
+    letter-spacing: 0.2px;
+}
+
+div[data-testid="stTabs"] [data-baseweb="tab-list"] {
+    gap: 0.35rem;
+    border-bottom: 1px solid var(--gem-border);
+    margin-bottom: 0.85rem;
+}
+
+div[data-testid="stTabs"] [data-baseweb="tab"] {
+    border-radius: 999px 999px 0 0;
+    color: var(--gem-muted);
+    font-weight: 500;
+}
+
+div[data-testid="stTabs"] [aria-selected="true"] {
+    color: var(--gem-blue) !important;
+    border-bottom-color: var(--gem-blue) !important;
 }
 
 div[data-testid="stChatMessage"] {
     background-color: var(--gem-surface);
     border: 1px solid rgba(60, 64, 67, 0.75);
-    border-radius: 16px;
+    border-radius: 18px;
     padding: 0.85rem 1.05rem;
     margin-bottom: 0.75rem;
     align-items: center !important;
 }
 
 div[data-testid="stChatMessage"]:nth-of-type(even) {
-    background-color: #191a1c;
+    background-color: #181a1d;
+    border-color: rgba(138, 180, 248, 0.18);
 }
 
 div[data-testid="stChatMessage"] > div:first-child,
@@ -668,35 +703,54 @@ div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] img {
     font-weight: 500 !important;
     color: var(--gem-text) !important;
     background-color: var(--gem-surface-2) !important;
-    border: 1px solid var(--gem-border) !important;
+    border: 1px solid rgba(138, 180, 248, 0.28) !important;
     border-radius: 999px !important;
-    min-height: 2.4rem;
+    min-height: 2.35rem;
 }
 
 .stButton > button:hover, .stDownloadButton > button:hover {
-    background-color: var(--gem-hover) !important;
-    color: #ffffff !important;
+    background-color: rgba(138, 180, 248, 0.14) !important;
+    color: var(--gem-blue) !important;
     border-color: var(--gem-blue) !important;
 }
 
 .stButton > button:disabled, .stDownloadButton > button:disabled {
-    opacity: 0.38 !important;
+    opacity: 0.42 !important;
     border-color: var(--gem-border) !important;
     color: var(--gem-muted) !important;
+}
+
+div[data-testid="stChatInput"] {
+    padding-top: 0.15rem;
+}
+
+div[data-testid="stChatInput"] > div {
+    background-color: #16181c !important;
+    border: 1px solid rgba(138, 180, 248, 0.48) !important;
+    border-radius: 20px !important;
+}
+
+div[data-testid="stChatInput"] > div:focus-within {
+    border-color: var(--gem-blue) !important;
+    box-shadow: 0 0 0 1px rgba(138, 180, 248, 0.35) !important;
 }
 
 div[data-testid="stChatInput"] textarea,
 div[data-testid="stTextInput"] input,
 div[data-testid="stTextArea"] textarea {
-    background-color: var(--gem-surface) !important;
+    background-color: transparent !important;
     color: var(--gem-text) !important;
-    border: 1px solid var(--gem-border) !important;
     font-family: 'Google Sans', 'Plus Jakarta Sans', sans-serif !important;
     font-size: 0.95rem !important;
+}
+
+div[data-testid="stTextInput"] input,
+div[data-testid="stTextArea"] textarea {
+    background-color: var(--gem-surface) !important;
+    border: 1px solid var(--gem-border) !important;
     border-radius: 12px !important;
 }
 
-div[data-testid="stChatInput"] textarea:focus,
 div[data-testid="stTextInput"] input:focus,
 div[data-testid="stTextArea"] textarea:focus {
     border-color: var(--gem-blue) !important;
@@ -707,7 +761,7 @@ div[data-testid="stMetric"] {
     background-color: var(--gem-surface);
     border: 1px solid var(--gem-border);
     padding: 0.55rem 0.75rem;
-    border-radius: 12px;
+    border-radius: 14px;
 }
 
 div[data-testid="stMetricValue"] {
@@ -744,6 +798,11 @@ div[data-testid="stMetricValue"] {
         padding: 0.18rem 0.55rem;
     }
 
+    .gemini-dock-card {
+        padding: 0.55rem 0.65rem 0.4rem 0.65rem;
+        border-radius: 18px;
+    }
+
     div[data-testid="stChatMessage"] {
         padding: 0.7rem 0.8rem;
         margin-bottom: 0.6rem;
@@ -770,7 +829,7 @@ div[data-testid="stMetricValue"] {
         font-size: 0.78rem !important;
         padding-left: 0.5rem !important;
         padding-right: 0.5rem !important;
-        min-height: 2.6rem;
+        min-height: 2.55rem;
     }
 
     div[data-testid="stMetricValue"] {
@@ -1795,7 +1854,7 @@ if clean_key != st.session_state.active_key:
     st.session_state.active_key = clean_key
 
 status_html = (
-    f'<span class="vice-badge online">● Online // {active_model_id} // {language_choice}</span>'
+    f'<span class="gemini-badge online">● Online // {active_model_id} // {language_choice}</span>'
     if clean_key
     else f'<span class="gemini-badge">▲ Standby // Enter Gemini API Key // {language_choice}</span>'
 )
@@ -1976,8 +2035,8 @@ with tab_chat:
     if st.session_state.raw_truth_output:
         st.markdown(
             """
-            <div class="raw-truth-box">
-                <div class="gemini-subtitle" style="margin-top:0; color:#f28b82;">RAW TRUTH // UNFILTERED</div>
+            <div class="gemini-info-box">
+                <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">RAW TRUTH // UNFILTERED</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1987,7 +2046,7 @@ with tab_chat:
     if st.session_state.session_dossier:
         st.markdown(
             """
-            <div class="blackops-box">
+            <div class="gemini-info-box">
                 <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">OPERATIONAL DOSSIER // SESSION</div>
             </div>
             """,
@@ -1998,7 +2057,7 @@ with tab_chat:
     if st.session_state.what_if_output:
         st.markdown(
             """
-            <div class="blackops-box">
+            <div class="gemini-info-box">
                 <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">WHAT-IF LAB // 3 SCENARIOS</div>
             </div>
             """,
@@ -2009,7 +2068,7 @@ with tab_chat:
     if st.session_state.skill_map_output:
         st.markdown(
             """
-            <div class="blackops-box">
+            <div class="gemini-info-box">
                 <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">4 COMPETENZE // MATRIX</div>
             </div>
             """,
@@ -2058,6 +2117,8 @@ with tab_chat:
                 except Exception as e:
                     st.error(f"SYSTEM ERROR: {e}")
 
+    st.markdown('<div class="gemini-dock-card"><div class="gemini-dock-top"><span class="gemini-dock-label">AZIONI RAPIDE & VOCE // GEMINI BAR</span></div>', unsafe_allow_html=True)
+
     active_quick_actions = QUICK_ACTIONS_BY_PRESET.get(preset_choice, DEFAULT_QUICK_ACTIONS)
     q_cols = st.columns(len(active_quick_actions))
     triggered_quick_prompt = None
@@ -2071,23 +2132,7 @@ with tab_chat:
             ):
                 triggered_quick_prompt = q_prompt
 
-    if triggered_quick_prompt:
-        if not clean_key:
-            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
-        else:
-            run_assistant_turn(
-                active_chat,
-                triggered_quick_prompt,
-                [],
-                clean_key,
-                active_model_id,
-                memory_turns,
-                system_instruction,
-                temperature,
-                language_choice,
-            )
-
-    with st.expander("Voice Input"):
+    with st.expander("🎙️ Voice Input", expanded=False):
         voice_data = st.audio_input("Record voice message", key=f"voice_rec_{st.session_state.voice_counter}")
         if voice_data is not None and st.button("SEND VOICE", use_container_width=True):
             if not clean_key:
@@ -2117,6 +2162,24 @@ with tab_chat:
         accept_file="multiple",
         file_type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "json", "md", "py"],
     )
+
+    st.markdown("</div>", unsafe_allow_html=True)
+
+    if triggered_quick_prompt:
+        if not clean_key:
+            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
+        else:
+            run_assistant_turn(
+                active_chat,
+                triggered_quick_prompt,
+                [],
+                clean_key,
+                active_model_id,
+                memory_turns,
+                system_instruction,
+                temperature,
+                language_choice,
+            )
 
     if submission is not None:
         prompt_text = (submission.text or "").strip()
@@ -2187,7 +2250,7 @@ with tab_live_search:
     if isinstance(ls_res, dict) and ls_res.get("answer"):
         st.markdown(
             f"""
-            <div class="blackops-box">
+            <div class="gemini-info-box">
                 <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">LIVE WEB ANSWER // {ls_res.get('time', '')}</div>
             </div>
             """,
@@ -2279,7 +2342,7 @@ with tab_image_gen:
         for g_idx, g_item in enumerate(st.session_state.generated_images):
             st.markdown(
                 f"""
-                <div class="blackops-box">
+                <div class="gemini-info-box">
                     <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">RENDER #{len(st.session_state.generated_images) - g_idx} // {g_item['aspect']} // {g_item['time']}</div>
                 </div>
                 """,
@@ -2354,7 +2417,7 @@ with tab_wiki:
     if isinstance(w_res, dict) and w_res.get("ok"):
         st.markdown(
             f"""
-            <div class="blackops-box">
+            <div class="gemini-info-box">
                 <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">WIKIPEDIA // {w_res['lang'].upper()}.WIKIPEDIA.ORG</div>
             </div>
             """,
