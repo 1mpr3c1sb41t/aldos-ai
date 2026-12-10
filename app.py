@@ -64,10 +64,30 @@ IMAGE_MODELS = {
 }
 
 FREE_MODEL_FALLBACK_ORDER = [
-    "gemini-3.5-flash-lite",
     "gemini-3.8-flash",
+    "gemini-3.6-flash",
     "gemini-4-hydrogen",
+    "gemma-4-31b-it",
+    "gemma-4-26b-a4b-it",
+    "gemini-3.5-flash-lite",
 ]
+
+AI_MODELS = {
+    "Auto": "gemini-3.8-flash",
+    "Free // Gemini 3.8 Flash (Reasoning & Code)": "gemini-3.8-flash",
+    "Free // Gemini 4 Hydrogen (Fast)": "gemini-4-hydrogen",
+    "Free // Gemini 3.6 Flash (Balanced)": "gemini-3.6-flash",
+    "Free // Gemma 4 31B (Open Weight)": "gemma-4-31b-it",
+    "Free // Gemma 4 26B MoE (Open Weight)": "gemma-4-26b-a4b-it",
+    "Free // Gemini 3.5 Flash-Lite (Light)": "gemini-3.5-flash-lite",
+    "OpenRouter Free // openrouter/free": "openrouter:openrouter/free",
+    "OpenRouter Free // NVIDIA Nemotron 3 Ultra": "openrouter:nvidia/nemotron-3-ultra-free",
+    "OpenRouter Free // NVIDIA Nemotron 3.5 Super VL": "openrouter:nvidia/nemotron-3.5-super-vl-free",
+    "OpenRouter Free // NVIDIA Nemotron 3.5 Lightning": "openrouter:nvidia/nemotron-3.5-lightning-free",
+    "Groq Free // OpenAI GPT-OSS 120B": "groq:openai/gpt-oss-120b",
+    "Groq Free // OpenAI GPT-OSS 20B": "groq:openai/gpt-oss-20b",
+    "Groq Free // Qwen 3.8 27B": "groq:qwen/qwen3.8-27b",
+}
 
 DEFAULT_HEADERS = {
     "User-Agent": (
@@ -187,7 +207,6 @@ def _clean_html_text(raw_html: str) -> str:
 
 
 def _search_external_api(query: str, lang: str = "it") -> list[dict]:
-    """Usa Tavily, Serper o Brave Search se è stata inserita una chiave API."""
     api_key = (st.session_state.get("web_search_api_key") or "").strip()
     provider = st.session_state.get("web_search_provider", "Auto (Gratuito + API se inserita)")
     if not api_key:
@@ -519,7 +538,7 @@ html, body, .stApp {
 
 section[data-testid="stSidebar"] {
     background-color: #1e1f20;
-    border-right: 1px solid var(--gem-border);
+    border-right: 1px solid var(--gem-blue-bright);
 }
 
 section[data-testid="stSidebar"] h1,
@@ -537,7 +556,7 @@ section[data-testid="stSidebar"] h3 {
     max-width: 980px;
     margin: 0 auto 0.95rem auto;
     background-color: var(--gem-surface);
-    border: 1px solid var(--gem-border);
+    border: 1px solid var(--gem-blue);
     padding: 0.9rem 1.2rem;
     border-radius: 18px;
 }
@@ -554,6 +573,7 @@ section[data-testid="stSidebar"] h3 {
     object-fit: contain;
     border-radius: 50%;
     flex: 0 0 28px;
+    border: 1px solid var(--gem-blue);
 }
 
 .gemini-brand-glyph {
@@ -588,8 +608,8 @@ section[data-testid="stSidebar"] h3 {
     padding: 0.2rem 0.65rem;
     margin-top: 0.45rem;
     margin-right: 0.4rem;
-    border: 1px solid var(--gem-border);
-    color: var(--gem-text);
+    border: 1px solid var(--gem-blue);
+    color: var(--gem-blue);
     background-color: var(--gem-surface-2);
     border-radius: 999px;
     max-width: 100%;
@@ -597,15 +617,15 @@ section[data-testid="stSidebar"] h3 {
 }
 
 .gemini-badge.online {
-    border-color: rgba(138, 180, 248, 0.55);
+    border-color: var(--gem-blue);
     color: var(--gem-blue);
     background-color: var(--gem-blue-tint);
 }
 
 .gemini-info-box {
     background-color: var(--gem-surface);
-    border: 1px solid rgba(138, 180, 248, 0.35);
-    border-left: 3px solid var(--gem-blue);
+    border: 1px solid var(--gem-blue);
+    border-left: 3px solid var(--gem-blue-bright);
     border-radius: 14px;
     padding: 0.8rem 1rem;
     margin: 0.6rem 0 0.85rem 0;
@@ -613,7 +633,7 @@ section[data-testid="stSidebar"] h3 {
 
 .gemini-composer-box {
     background-color: #1e1f20;
-    border: 1px solid rgba(138, 180, 248, 0.45);
+    border: 1px solid var(--gem-blue);
     border-radius: 26px;
     padding: 0.75rem 0.95rem 0.55rem 0.95rem;
     margin-top: 0.55rem;
@@ -627,7 +647,7 @@ section[data-testid="stSidebar"] h3 {
     gap: 0.5rem;
     padding-bottom: 0.45rem;
     margin-bottom: 0.45rem;
-    border-bottom: 1px solid rgba(138, 180, 248, 0.16);
+    border-bottom: 1px solid var(--gem-blue);
 }
 
 .gemini-composer-tag {
@@ -639,29 +659,32 @@ section[data-testid="stSidebar"] h3 {
 .gemini-sidebar-footer-model {
     margin-top: 0.65rem;
     padding-top: 0.65rem;
-    border-top: 1px solid var(--gem-border);
+    border-top: 1px solid var(--gem-blue);
 }
 
 div[data-testid="stTabs"] [data-baseweb="tab-list"] {
     gap: 0.35rem;
-    border-bottom: 1px solid var(--gem-border);
+    border-bottom: 1px solid var(--gem-blue);
     margin-bottom: 0.85rem;
 }
 
 div[data-testid="stTabs"] [data-baseweb="tab"] {
-    border-radius: 999px 999px 0 0;
-    color: var(--gem-muted);
+    border: 1px solid rgba(138, 180, 248, 0.45) !important;
+    border-radius: 12px 12px 0 0;
+    color: var(--gem-blue) !important;
     font-weight: 500;
 }
 
 div[data-testid="stTabs"] [aria-selected="true"] {
-    color: var(--gem-blue) !important;
-    border-bottom-color: var(--gem-blue) !important;
+    color: #ffffff !important;
+    border-color: var(--gem-blue) !important;
+    border-bottom-color: var(--gem-blue-bright) !important;
+    background-color: rgba(138, 180, 248, 0.14) !important;
 }
 
 div[data-testid="stChatMessage"] {
     background-color: var(--gem-surface);
-    border: 1px solid rgba(60, 64, 67, 0.75);
+    border: 1px solid var(--gem-blue);
     border-radius: 18px;
     padding: 0.85rem 1.05rem;
     margin-bottom: 0.75rem;
@@ -670,7 +693,7 @@ div[data-testid="stChatMessage"] {
 
 div[data-testid="stChatMessage"]:nth-of-type(even) {
     background-color: #181a1d;
-    border-color: rgba(138, 180, 248, 0.18);
+    border-color: var(--gem-blue);
 }
 
 div[data-testid="stChatMessage"] > div:first-child,
@@ -685,6 +708,7 @@ div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] > div {
     max-height: 36px !important;
     flex: 0 0 36px !important;
     border-radius: 50% !important;
+    border: 1px solid var(--gem-blue) !important;
     overflow: hidden !important;
     display: flex !important;
     align-items: center !important;
@@ -708,23 +732,37 @@ div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] img {
     font-family: 'Google Sans', 'Plus Jakarta Sans', sans-serif !important;
     font-size: 0.81rem !important;
     font-weight: 500 !important;
-    color: var(--gem-text) !important;
+    color: var(--gem-blue) !important;
     background-color: var(--gem-surface-2) !important;
-    border: 1px solid rgba(138, 180, 248, 0.28) !important;
+    border: 1px solid var(--gem-blue) !important;
     border-radius: 999px !important;
     min-height: 2.3rem;
 }
 
 .stButton > button:hover, .stDownloadButton > button:hover {
-    background-color: rgba(138, 180, 248, 0.14) !important;
-    color: var(--gem-blue) !important;
-    border-color: var(--gem-blue) !important;
+    background-color: rgba(138, 180, 248, 0.18) !important;
+    color: #ffffff !important;
+    border-color: var(--gem-blue-bright) !important;
 }
 
 .stButton > button:disabled, .stDownloadButton > button:disabled {
-    opacity: 0.42 !important;
-    border-color: var(--gem-border) !important;
-    color: var(--gem-muted) !important;
+    opacity: 0.45 !important;
+    border-color: var(--gem-blue) !important;
+    color: var(--gem-blue) !important;
+}
+
+div[data-baseweb="select"] > div,
+div[data-testid="stNumberInput"] input,
+div[data-testid="stFileUploader"] section,
+div[data-testid="stExpander"] details,
+div[data-testid="stExpander"] summary,
+div[data-testid="stAudioInput"] > div,
+div[data-testid="stAudioInput"] button {
+    border-color: var(--gem-blue) !important;
+}
+
+div[data-testid="stCheckbox"] label span:first-child {
+    border-color: var(--gem-blue) !important;
 }
 
 div[data-testid="stChatInput"] {
@@ -733,13 +771,13 @@ div[data-testid="stChatInput"] {
 
 div[data-testid="stChatInput"] > div {
     background-color: #16181c !important;
-    border: 1px solid rgba(138, 180, 248, 0.48) !important;
+    border: 1px solid var(--gem-blue) !important;
     border-radius: 22px !important;
 }
 
 div[data-testid="stChatInput"] > div:focus-within {
-    border-color: var(--gem-blue) !important;
-    box-shadow: 0 0 0 1px rgba(138, 180, 248, 0.35) !important;
+    border-color: var(--gem-blue-bright) !important;
+    box-shadow: 0 0 0 1px var(--gem-blue) !important;
 }
 
 div[data-testid="stChatInput"] textarea,
@@ -757,19 +795,19 @@ div[data-testid="stChatInput"] textarea {
 div[data-testid="stTextInput"] input,
 div[data-testid="stTextArea"] textarea {
     background-color: var(--gem-surface) !important;
-    border: 1px solid var(--gem-border) !important;
+    border: 1px solid var(--gem-blue) !important;
     border-radius: 12px !important;
 }
 
 div[data-testid="stTextInput"] input:focus,
 div[data-testid="stTextArea"] textarea:focus {
-    border-color: var(--gem-blue) !important;
-    box-shadow: 0 0 0 1px rgba(138, 180, 248, 0.35) !important;
+    border-color: var(--gem-blue-bright) !important;
+    box-shadow: 0 0 0 1px var(--gem-blue) !important;
 }
 
 div[data-testid="stMetric"] {
     background-color: var(--gem-surface);
-    border: 1px solid var(--gem-border);
+    border: 1px solid var(--gem-blue);
     padding: 0.55rem 0.75rem;
     border-radius: 14px;
 }
@@ -850,13 +888,6 @@ div[data-testid="stMetricValue"] {
 """
 
 st.markdown(GEMINI_CSS, unsafe_allow_html=True)
-
-AI_MODELS = {
-    "Auto": "gemini-3.5-flash-lite",
-    "Free // Gemini 3.5 Flash-Lite (Light)": "gemini-3.5-flash-lite",
-    "Free // Gemini 3.8 Flash (Balanced)": "gemini-3.8-flash",
-    "Free // Gemini 4 Hydrogen (Fast)": "gemini-4-hydrogen",
-}
 
 LANGUAGE_MODES = {
     "Auto // Any Language in the World": "",
@@ -1027,6 +1058,12 @@ if "chats" not in st.session_state or not st.session_state.chats:
 
 if "active_key" not in st.session_state:
     st.session_state.active_key = ""
+
+if "openrouter_api_key" not in st.session_state:
+    st.session_state.openrouter_api_key = ""
+
+if "groq_api_key" not in st.session_state:
+    st.session_state.groq_api_key = ""
 
 if "web_search_api_key" not in st.session_state:
     st.session_state.web_search_api_key = ""
@@ -1254,6 +1291,90 @@ def _is_retryable_error(err: Exception) -> bool:
     return any(code in txt for code in ["429", "RESOURCE_EXHAUSTED", "503", "500", "UNAVAILABLE", "404"])
 
 
+def _openai_compat_complete(
+    base_url: str,
+    api_key: str,
+    model_slug: str,
+    messages: list[dict],
+    system_instruction: str,
+    temperature: float,
+    extra_headers: dict | None = None,
+) -> str:
+    payload_messages = [{"role": "system", "content": system_instruction}]
+    for m in messages:
+        txt = (m.get("content") or "").strip()
+        att_names = [a.get("name", "file") for a in m.get("attachments", [])]
+        if att_names:
+            txt = f"{txt}\n[Allegati: {', '.join(att_names)}]".strip()
+        if txt:
+            payload_messages.append({"role": m["role"], "content": txt})
+
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+    if extra_headers:
+        headers.update(extra_headers)
+
+    req = urllib.request.Request(
+        f"{base_url.rstrip('/')}/chat/completions",
+        data=json.dumps({
+            "model": model_slug,
+            "messages": payload_messages,
+            "temperature": temperature,
+            "stream": False,
+        }).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        data = json.loads(resp.read().decode("utf-8", errors="replace"))
+    choices = data.get("choices") or []
+    return (((choices[0] or {}).get("message") or {}).get("content") or "").strip()
+
+
+def _external_provider_stream(
+    model_id: str,
+    messages: list[dict],
+    system_instruction: str,
+    temperature: float,
+):
+    if model_id.startswith("openrouter:"):
+        or_key = (st.session_state.get("openrouter_api_key") or "").strip()
+        if not or_key:
+            raise RuntimeError("Inserisci una OPENROUTER API KEY nella sidebar per usare i modelli OpenRouter Free.")
+        slug = model_id.split(":", 1)[1]
+        text = _openai_compat_complete(
+            base_url="https://openrouter.ai/api/v1",
+            api_key=or_key,
+            model_slug=slug,
+            messages=messages,
+            system_instruction=system_instruction,
+            temperature=temperature,
+            extra_headers={"X-Title": "Gemini Streamlit App"},
+        )
+        if text:
+            yield text
+        return
+
+    if model_id.startswith("groq:"):
+        groq_key = (st.session_state.get("groq_api_key") or "").strip()
+        if not groq_key:
+            raise RuntimeError("Inserisci una GROQ API KEY nella sidebar per usare i modelli Groq Free.")
+        slug = model_id.split(":", 1)[1]
+        text = _openai_compat_complete(
+            base_url="https://api.groq.com/openai/v1",
+            api_key=groq_key,
+            model_slug=slug,
+            messages=messages,
+            system_instruction=system_instruction,
+            temperature=temperature,
+        )
+        if text:
+            yield text
+        return
+
+
 def generate_stream(
     client: genai.Client,
     model_id: str,
@@ -1261,7 +1382,16 @@ def generate_stream(
     system_instruction: str,
     temperature: float,
     use_google_search: bool = False,
+    raw_messages: list[dict] | None = None,
 ):
+    if model_id.startswith(("openrouter:", "groq:")):
+        msgs = raw_messages if raw_messages is not None else [
+            {"role": "user" if c.role == "user" else "assistant", "content": "".join(p.text for p in (c.parts or []) if getattr(p, "text", None))}
+            for c in contents
+        ]
+        yield from _external_provider_stream(model_id, msgs, system_instruction, temperature)
+        return
+
     tools = [types.Tool(google_search=types.GoogleSearch())] if use_google_search else None
     models_to_try = _candidate_models(model_id)
     last_err: Exception | None = None
@@ -1304,6 +1434,19 @@ def _call_text_with_fallback(
     system_instruction: str | None = None,
     temperature: float = 0.25,
 ) -> str:
+    if model_id.startswith(("openrouter:", "groq:")):
+        prompt_str = contents if isinstance(contents, str) else "\n".join(
+            p.text for c in contents for p in (c.parts or []) if getattr(p, "text", None)
+        )
+        return "".join(
+            _external_provider_stream(
+                model_id=model_id,
+                messages=[{"role": "user", "content": prompt_str}],
+                system_instruction=system_instruction or "",
+                temperature=temperature,
+            )
+        ).strip()
+
     models_to_try = _candidate_models(model_id)
     last_err: Exception | None = None
     cfg = types.GenerateContentConfig(
@@ -1566,18 +1709,23 @@ def run_assistant_turn(
                 st.caption(f"📎 {att['name']}")
         st.markdown(user_text)
 
-    client = get_client(clean_key)
+    client = get_client(clean_key) if clean_key else None
     contents = build_contents(chat["messages"], memory_turns)
-    if api_prompt_text != user_text and contents and contents[-1].role == "user":
-        contents[-1] = types.Content(
-            role="user",
-            parts=[types.Part.from_text(text=api_prompt_text)]
-            + [
-                types.Part.from_bytes(data=att["bytes"], mime_type=att["mime_type"])
-                for att in attachments
-                if att.get("kind") != "text_doc"
-            ],
-        )
+    raw_recent = chat["messages"][-memory_turns:]
+    if api_prompt_text != user_text:
+        if contents and contents[-1].role == "user":
+            contents[-1] = types.Content(
+                role="user",
+                parts=[types.Part.from_text(text=api_prompt_text)]
+                + [
+                    types.Part.from_bytes(data=att["bytes"], mime_type=att["mime_type"])
+                    for att in attachments
+                    if att.get("kind") != "text_doc"
+                ],
+            )
+        if raw_recent and raw_recent[-1].get("role") == "user":
+            raw_recent = list(raw_recent)
+            raw_recent[-1] = {**raw_recent[-1], "content": api_prompt_text}
 
     st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
 
@@ -1591,6 +1739,7 @@ def run_assistant_turn(
                     system_instruction,
                     temperature,
                     use_google_search=False,
+                    raw_messages=raw_recent,
                 )
             )
             if not reply:
@@ -1681,6 +1830,20 @@ with st.sidebar:
         type="password",
         placeholder="AIzaSy...",
         help="Free key from aistudio.google.com; stays only in your browser session.",
+    )
+    st.session_state.openrouter_api_key = st.text_input(
+        "OPENROUTER API KEY (OPZIONALE)",
+        type="password",
+        value=st.session_state.openrouter_api_key,
+        placeholder="sk-or-v1-...",
+        help="Chiave gratuita su openrouter.ai per i modelli :free / openrouter/free.",
+    )
+    st.session_state.groq_api_key = st.text_input(
+        "GROQ API KEY (OPZIONALE)",
+        type="password",
+        value=st.session_state.groq_api_key,
+        placeholder="gsk_...",
+        help="Chiave gratuita su console.groq.com per i modelli sul piano gratuito.",
     )
 
     top_model_idx = model_keys.index(st.session_state.selected_model_label)
@@ -1908,10 +2071,16 @@ if clean_key != st.session_state.active_key:
     get_client.clear()
     st.session_state.active_key = clean_key
 
+has_any_provider_key = bool(
+    clean_key
+    or (st.session_state.get("openrouter_api_key") or "").strip()
+    or (st.session_state.get("groq_api_key") or "").strip()
+)
+
 status_html = (
     f'<span class="gemini-badge online">● Online // {active_model_label} // {language_choice}</span>'
-    if clean_key
-    else f'<span class="gemini-badge">▲ Standby // Enter Gemini API Key // {language_choice}</span>'
+    if has_any_provider_key
+    else f'<span class="gemini-badge">▲ Standby // Enter API Key // {language_choice}</span>'
 )
 
 st.markdown(
@@ -1988,10 +2157,10 @@ with tab_chat:
         st.rerun()
 
     if raw_truth_clicked:
-        if not clean_key:
-            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
+        if not has_any_provider_key:
+            st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
         else:
-            client = get_client(clean_key)
+            client = get_client(clean_key) if clean_key else None
             st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
             raw_truth_prompt = (
                 "State the raw, unfiltered truth without sugarcoating or flattery about the latest topic/message/file "
@@ -2001,22 +2170,30 @@ with tab_chat:
                 "3) What should actually be done."
             )
             try:
-                truth_contents = build_contents(active_chat["messages"], min(len(active_chat["messages"]), 8))
+                recent_msgs = active_chat["messages"][-min(len(active_chat["messages"]), 8):]
+                truth_contents = build_contents(recent_msgs, len(recent_msgs))
                 truth_contents.append(
                     types.Content(role="user", parts=[types.Part.from_text(text=raw_truth_prompt)])
                 )
                 st.session_state.raw_truth_output = "".join(
-                    generate_stream(client, active_model_id, truth_contents, system_instruction, 0.25)
+                    generate_stream(
+                        client,
+                        active_model_id,
+                        truth_contents,
+                        system_instruction,
+                        0.25,
+                        raw_messages=recent_msgs + [{"role": "user", "content": raw_truth_prompt}],
+                    )
                 ) or "No response."
                 st.rerun()
             except Exception as e:
                 st.error(f"Raw Truth error: {e}")
 
     if dossier_clicked:
-        if not clean_key:
-            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
+        if not has_any_provider_key:
+            st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
         else:
-            client = get_client(clean_key)
+            client = get_client(clean_key) if clean_key else None
             st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
             dossier_prompt = (
                 "Analyze the entire conversation and generate a concise operational DOSSIER in the conversation's "
@@ -2032,17 +2209,24 @@ with tab_chat:
                     types.Content(role="user", parts=[types.Part.from_text(text=dossier_prompt)])
                 )
                 st.session_state.session_dossier = "".join(
-                    generate_stream(client, active_model_id, dossier_contents, system_instruction, 0.2)
+                    generate_stream(
+                        client,
+                        active_model_id,
+                        dossier_contents,
+                        system_instruction,
+                        0.2,
+                        raw_messages=active_chat["messages"] + [{"role": "user", "content": dossier_prompt}],
+                    )
                 ) or "No extractable data."
                 st.rerun()
             except Exception as e:
                 st.error(f"Dossier error: {e}")
 
     if what_if_clicked:
-        if not clean_key:
-            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
+        if not has_any_provider_key:
+            st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
         else:
-            client = get_client(clean_key)
+            client = get_client(clean_key) if clean_key else None
             st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
             what_if_prompt = (
                 "Take the latest topic or decision in the chat and build a compact table in the conversation's "
@@ -2050,22 +2234,30 @@ with tab_chat:
                 "showing *Trigger*, *Effect*, and *Practical Countermove*."
             )
             try:
-                lab_contents = build_contents(active_chat["messages"], min(len(active_chat["messages"]), 8))
+                recent_msgs = active_chat["messages"][-min(len(active_chat["messages"]), 8):]
+                lab_contents = build_contents(recent_msgs, len(recent_msgs))
                 lab_contents.append(
                     types.Content(role="user", parts=[types.Part.from_text(text=what_if_prompt)])
                 )
                 st.session_state.what_if_output = "".join(
-                    generate_stream(client, active_model_id, lab_contents, system_instruction, 0.4)
+                    generate_stream(
+                        client,
+                        active_model_id,
+                        lab_contents,
+                        system_instruction,
+                        0.4,
+                        raw_messages=recent_msgs + [{"role": "user", "content": what_if_prompt}],
+                    )
                 ) or "No scenario generated."
                 st.rerun()
             except Exception as e:
                 st.error(f"What-If Lab error: {e}")
 
     if skill_map_clicked:
-        if not clean_key:
-            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
+        if not has_any_provider_key:
+            st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
         else:
-            client = get_client(clean_key)
+            client = get_client(clean_key) if clean_key else None
             st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
             skill_prompt = (
                 "Analyze the latest topic/message/file in the chat (replying in the conversation's language "
@@ -2076,12 +2268,20 @@ with tab_chat:
                 "- **Competenze organizzative e progettuali:**"
             )
             try:
-                skill_contents = build_contents(active_chat["messages"], min(len(active_chat["messages"]), 8))
+                recent_msgs = active_chat["messages"][-min(len(active_chat["messages"]), 8):]
+                skill_contents = build_contents(recent_msgs, len(recent_msgs))
                 skill_contents.append(
                     types.Content(role="user", parts=[types.Part.from_text(text=skill_prompt)])
                 )
                 st.session_state.skill_map_output = "".join(
-                    generate_stream(client, active_model_id, skill_contents, system_instruction, 0.25)
+                    generate_stream(
+                        client,
+                        active_model_id,
+                        skill_contents,
+                        system_instruction,
+                        0.25,
+                        raw_messages=recent_msgs + [{"role": "user", "content": skill_prompt}],
+                    )
                 ) or "No competence breakdown generated."
                 st.rerun()
             except Exception as e:
@@ -2145,11 +2345,11 @@ with tab_chat:
                 st.markdown(msg["content"])
 
     if regenerate_clicked:
-        if not clean_key:
-            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
+        if not has_any_provider_key:
+            st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
         else:
             active_chat["messages"].pop()
-            client = get_client(clean_key)
+            client = get_client(clean_key) if clean_key else None
             contents = build_contents(active_chat["messages"], memory_turns)
             st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
             with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
@@ -2162,6 +2362,7 @@ with tab_chat:
                             system_instruction,
                             temperature,
                             use_google_search=False,
+                            raw_messages=active_chat["messages"][-memory_turns:],
                         )
                     )
                     if not reply:
@@ -2245,8 +2446,8 @@ with tab_chat:
     st.markdown("</div>", unsafe_allow_html=True)
 
     if triggered_quick_prompt:
-        if not clean_key:
-            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
+        if not has_any_provider_key:
+            st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
         else:
             run_assistant_turn(
                 active_chat,
@@ -2264,8 +2465,8 @@ with tab_chat:
         prompt_text = (submission.text or "").strip()
         attached_files = list(submission.files or [])
 
-        if not clean_key:
-            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
+        if not has_any_provider_key:
+            st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
         elif not prompt_text and not attached_files:
             st.warning("Write a message or attach at least one file.")
         else:
@@ -2312,12 +2513,12 @@ with tab_live_search:
 
     chosen_live_q = quick_live_q or (live_query.strip() if live_search_clicked else "")
     if chosen_live_q:
-        if not clean_key:
-            st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
+        if not has_any_provider_key:
+            st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
         else:
             with st.spinner("Ricerca web in corso..."):
                 try:
-                    client = get_client(clean_key)
+                    client = get_client(clean_key) if clean_key else None
                     st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
                     st.session_state.live_search_result = run_live_web_query(
                         client, active_model_id, chosen_live_q, system_instruction
@@ -2514,8 +2715,8 @@ with tab_wiki:
                 st.image(w_res["thumbnail"], caption=w_res["title"], use_container_width=True)
 
         if st.button("INVIA IN CHAT E ANALIZZA CON AI", use_container_width=True):
-            if not clean_key:
-                st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
+            if not has_any_provider_key:
+                st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
             else:
                 wiki_prompt = (
                     f"Analizza e riassumi in modo chiaro e strutturato questa voce di Wikipedia:\n"
@@ -2644,8 +2845,8 @@ with tab_tracker:
         col_a, col_b = st.columns(2)
         with col_a:
             if st.button("ANALYZE WITH AI", use_container_width=True):
-                if not clean_key:
-                    st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
+                if not has_any_provider_key:
+                    st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
                 else:
                     advice_prompt = (
                         f"Analyze product '{selected_prod}' (ASIN: {item.get('asin') or 'n/a'}): "
@@ -2655,7 +2856,7 @@ with tab_tracker:
                     )
                     update_chat_title_if_needed(active_chat, f"Tracker: {selected_prod}")
                     active_chat["messages"].append({"role": "user", "content": advice_prompt})
-                    client = get_client(clean_key)
+                    client = get_client(clean_key) if clean_key else None
                     st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
                     try:
                         reply = "".join(
@@ -2665,6 +2866,7 @@ with tab_tracker:
                                 build_contents(active_chat["messages"], memory_turns),
                                 system_instruction,
                                 temperature,
+                                raw_messages=active_chat["messages"][-memory_turns:],
                             )
                         ) or "No response."
                         active_chat["messages"].append({"role": "assistant", "content": reply})
@@ -2682,8 +2884,8 @@ with tab_tracker:
             p_a = cmp1.selectbox("Product A", all_prod_names, index=0, key="cmp_a")
             p_b = cmp2.selectbox("Product B", all_prod_names, index=1, key="cmp_b")
             if st.button("COMPARE A vs B", use_container_width=True):
-                if not clean_key:
-                    st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
+                if not has_any_provider_key:
+                    st.warning("ACCESS DENIED: enter an API Key in the sidebar first.")
                 elif p_a == p_b:
                     st.warning("Select two different products.")
                 else:
@@ -2696,7 +2898,7 @@ with tab_tracker:
                     )
                     update_chat_title_if_needed(active_chat, f"VS: {p_a} / {p_b}")
                     active_chat["messages"].append({"role": "user", "content": cmp_prompt})
-                    client = get_client(clean_key)
+                    client = get_client(clean_key) if clean_key else None
                     st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
                     try:
                         reply = "".join(
@@ -2706,6 +2908,7 @@ with tab_tracker:
                                 build_contents(active_chat["messages"], memory_turns),
                                 system_instruction,
                                 temperature,
+                                raw_messages=active_chat["messages"][-memory_turns:],
                             )
                         ) or "No response."
                         active_chat["messages"].append({"role": "assistant", "content": reply})
