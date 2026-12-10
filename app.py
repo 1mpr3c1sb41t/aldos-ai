@@ -377,14 +377,12 @@ def _fetch_web_snippets(query: str, lang: str = "it") -> tuple[str, list[dict]]:
             seen_uris.add(uri)
             sources.append({"title": (title or uri)[:80], "uri": uri})
 
-    # 1. API esterna dedicata (se configurata dall'utente)
     api_hits = _search_external_api(query, lang=lang)
     for h in api_hits:
         if h.get("snippet"):
             snippets.append(f"[Search - {h.get('title') or 'Web'}]: {h['snippet']}")
         _add_source(h.get("title") or "", h.get("uri") or "")
 
-    # 2. Ricerca multi-query su DuckDuckGo HTML
     multi_q = _build_multi_queries(query)
     ddg_hits: list[dict] = []
     for sq in multi_q:
@@ -398,13 +396,11 @@ def _fetch_web_snippets(query: str, lang: str = "it") -> tuple[str, list[dict]]:
             snippets.append(f"[Web - {h.get('title') or 'Risultato'}]: {h['snippet']}")
         _add_source(h.get("title") or "", h.get("uri") or "")
 
-    # Lettura diretta dei primi 2 risultati per estrarre dettagli concreti
     for h in ddg_hits[:2]:
         deep_txt = _fetch_page_excerpt(h.get("uri") or "", max_chars=700)
         if deep_txt:
             snippets.append(f"[Contenuto Pagina ({h.get('title') or 'Fonte'})]: {deep_txt}")
 
-    # 3. DuckDuckGo Instant Answer API
     try:
         ddg_q = urllib.parse.quote(query)
         ddg_url = f"https://api.duckduckgo.com/?q={ddg_q}&format=json&no_html=1&skip_disambig=1"
@@ -420,7 +416,6 @@ def _fetch_web_snippets(query: str, lang: str = "it") -> tuple[str, list[dict]]:
     except Exception:
         pass
 
-    # 4. Google News RSS per notizie / aggiornamenti recenti
     try:
         rss_q = urllib.parse.quote(query)
         hl = "it" if lang == "it" else "en-US"
@@ -441,7 +436,6 @@ def _fetch_web_snippets(query: str, lang: str = "it") -> tuple[str, list[dict]]:
     except Exception:
         pass
 
-    # 5. Wikipedia come integrazione enciclopedica
     wiki_res = search_wikipedia(query, lang=lang)
     if wiki_res.get("ok"):
         snippets.append(f"[Wikipedia - {wiki_res['title']}]: {wiki_res['extract']}")
@@ -467,34 +461,41 @@ def _load_avatar_source(candidates: list[str], fallback: str) -> str:
     return fallback
 
 
-# TOP (user) = cactus fallback | BOTTOM (assistant) = palm fallback
-USER_AVATAR = _load_avatar_source(
-    ["Immagine 2026-12-09 221953.png", "user-avatar.png", "user_avatar.png", "uomo.png", "man.png"],
-    "🌵",
+GEMINI_ICON = _load_avatar_source(
+    ["gemini-google-icon-symbol-logo-free-png.png"],
+    "✦",
 )
-ASSISTANT_AVATAR = _load_avatar_source(
-    ["images.png", "gta-vi.png", "gta_vi.png", "ragazza.png", "woman.png"],
-    "🌴",
-)
-PAGE_ICON = ASSISTANT_AVATAR
+USER_AVATAR = GEMINI_ICON
+ASSISTANT_AVATAR = GEMINI_ICON
+PAGE_ICON = GEMINI_ICON
 
 st.set_page_config(
-    page_title="🌴 YOUR'S PRIVATE AI 🌵",
+    page_title="Gemini",
     page_icon=PAGE_ICON,
     layout="wide",
 )
 
-GTA6_CSS = """
+header_icon_html = (
+    f'<img src="{GEMINI_ICON}" alt="Gemini" class="gemini-brand-logo" />'
+    if GEMINI_ICON.startswith("data:") or GEMINI_ICON.startswith("http")
+    else f'<span class="gemini-brand-glyph">{GEMINI_ICON}</span>'
+)
+
+GEMINI_CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@400;600;700&family=Share+Tech+Mono&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 
 :root {
-    --vice-night: #090714;
-    --vice-panel: #130f26;
-    --vice-pink: #ff2a85;
-    --vice-cyan: #00e5ff;
-    --vice-gold: #ffb800;
-    --vice-text: #f3efff;
+    --gem-bg: #131314;
+    --gem-surface: #1e1f20;
+    --gem-surface-2: #282a2c;
+    --gem-hover: #333537;
+    --gem-border: #3c4043;
+    --gem-text: #e3e3e3;
+    --gem-muted: #9aa0a6;
+    --gem-blue: #8ab4f8;
+    --gem-purple: #c58af9;
+    --gem-grad: linear-gradient(90deg, #4285f4 0%, #9b72cb 50%, #d96570 100%);
 }
 
 html, body, .stApp {
@@ -502,13 +503,9 @@ html, body, .stApp {
 }
 
 .stApp {
-    background-color: var(--vice-night);
-    background-image:
-        linear-gradient(180deg, rgba(255, 42, 133, 0.08) 0%, rgba(9, 7, 20, 0.96) 38%),
-        radial-gradient(circle at 82% 14%, rgba(255, 184, 0, 0.16), transparent 36%),
-        radial-gradient(circle at 18% 78%, rgba(0, 229, 255, 0.14), transparent 42%);
-    color: var(--vice-text);
-    font-family: 'Space Grotesk', sans-serif;
+    background-color: var(--gem-bg);
+    color: var(--gem-text);
+    font-family: 'Google Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 .main .block-container {
@@ -520,119 +517,132 @@ html, body, .stApp {
 }
 
 section[data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #0c081b 0%, #16102e 100%);
-    border-right: 2px solid rgba(255, 42, 133, 0.45);
+    background-color: #1e1f20;
+    border-right: 1px solid var(--gem-border);
 }
 
 section[data-testid="stSidebar"] h1,
 section[data-testid="stSidebar"] h2,
 section[data-testid="stSidebar"] h3 {
-    font-family: 'Anton', sans-serif;
-    color: var(--vice-cyan) !important;
-    letter-spacing: 1.8px;
+    font-family: 'Google Sans', 'Plus Jakarta Sans', sans-serif;
+    font-weight: 700;
+    color: var(--gem-text) !important;
+    font-size: 0.92rem !important;
+    letter-spacing: 0.4px;
     text-transform: uppercase;
 }
 
-.vice-header {
-    border: 1px solid rgba(0, 229, 255, 0.55);
-    background: linear-gradient(115deg, rgba(22, 14, 42, 0.95) 0%, rgba(58, 15, 54, 0.92) 60%, rgba(20, 32, 56, 0.95) 100%);
-    padding: 1.05rem 1.35rem;
+.gemini-header {
+    background-color: var(--gem-surface);
+    border: 1px solid var(--gem-border);
+    padding: 1rem 1.3rem;
     margin-bottom: 1rem;
-    border-radius: 4px;
-    border-left: 5px solid var(--vice-pink);
-    box-shadow: 0 10px 28px rgba(255, 42, 133, 0.14);
+    border-radius: 16px;
 }
 
-.vice-title {
-    font-family: 'Anton', sans-serif;
-    font-size: 2.35rem;
-    font-weight: 400;
-    letter-spacing: 2.5px;
-    line-height: 1.05;
+.gemini-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.gemini-brand-logo {
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+    border-radius: 50%;
+    flex: 0 0 30px;
+}
+
+.gemini-brand-glyph {
+    font-size: 1.5rem;
+    line-height: 1;
+    color: var(--gem-blue);
+}
+
+.gemini-title {
+    font-family: 'Google Sans', 'Plus Jakarta Sans', sans-serif;
+    font-size: 1.65rem;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+    line-height: 1.15;
     margin: 0;
-    text-transform: uppercase;
-    background: linear-gradient(90deg, #ffffff 0%, #ff77b5 48%, #00e5ff 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    color: var(--gem-text);
 }
 
-.vice-subtitle {
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 0.78rem;
-    color: var(--vice-gold);
+.gemini-subtitle {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.8rem;
+    color: var(--gem-muted);
     margin-top: 0.3rem;
-    letter-spacing: 1.2px;
-    text-transform: uppercase;
     word-break: break-word;
 }
 
-.vice-badge {
+.gemini-badge {
     display: inline-block;
-    font-family: 'Share Tech Mono', monospace;
+    font-family: 'Plus Jakarta Sans', sans-serif;
     font-size: 0.72rem;
-    padding: 0.2rem 0.6rem;
+    font-weight: 500;
+    padding: 0.22rem 0.65rem;
     margin-top: 0.55rem;
     margin-right: 0.4rem;
-    border: 1px solid var(--vice-gold);
-    color: var(--vice-gold);
-    background: rgba(255, 184, 0, 0.1);
-    border-radius: 3px;
-    letter-spacing: 1px;
+    border: 1px solid var(--gem-border);
+    color: var(--gem-text);
+    background-color: var(--gem-surface-2);
+    border-radius: 999px;
     max-width: 100%;
     word-break: break-word;
 }
 
-.vice-badge.online {
-    border-color: var(--vice-cyan);
-    color: var(--vice-cyan);
-    background: rgba(0, 229, 255, 0.12);
+.gemini-badge.online {
+    border-color: rgba(138, 180, 248, 0.55);
+    color: var(--gem-blue);
+    background-color: rgba(138, 180, 248, 0.1);
 }
 
 .blackops-box {
-    background: rgba(19, 15, 38, 0.92);
-    border: 1px solid rgba(255, 184, 0, 0.45);
-    border-left: 4px solid var(--vice-gold);
-    border-radius: 4px;
+    background-color: var(--gem-surface);
+    border: 1px solid var(--gem-border);
+    border-left: 3px solid var(--gem-blue);
+    border-radius: 12px;
     padding: 0.9rem 1.1rem;
     margin: 0.75rem 0 1rem 0;
 }
 
 .raw-truth-box {
-    background: rgba(28, 10, 26, 0.94);
-    border: 1px solid rgba(255, 42, 133, 0.6);
-    border-left: 4px solid var(--vice-pink);
-    border-radius: 4px;
+    background-color: var(--gem-surface);
+    border: 1px solid rgba(217, 101, 112, 0.55);
+    border-left: 3px solid #d96570;
+    border-radius: 12px;
     padding: 0.9rem 1.1rem;
     margin: 0.75rem 0 1rem 0;
 }
 
 div[data-testid="stChatMessage"] {
-    background: rgba(19, 15, 38, 0.9);
-    border: 1px solid rgba(0, 229, 255, 0.25);
-    border-left: 4px solid var(--vice-cyan);
-    border-radius: 4px;
+    background-color: var(--gem-surface);
+    border: 1px solid rgba(60, 64, 67, 0.75);
+    border-radius: 16px;
     padding: 0.85rem 1.05rem;
     margin-bottom: 0.75rem;
     align-items: center !important;
 }
 
 div[data-testid="stChatMessage"]:nth-of-type(even) {
-    border-color: rgba(255, 42, 133, 0.3);
-    border-left: 4px solid var(--vice-pink);
+    background-color: #191a1c;
 }
 
 div[data-testid="stChatMessage"] > div:first-child,
 div[data-testid="stChatMessage"] > div:first-child > div,
 div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"],
 div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] > div {
-    width: 44px !important;
-    height: 44px !important;
-    min-width: 44px !important;
-    min-height: 44px !important;
-    max-width: 44px !important;
-    max-height: 44px !important;
-    flex: 0 0 44px !important;
-    border-radius: 8px !important;
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+    max-width: 36px !important;
+    max-height: 36px !important;
+    flex: 0 0 36px !important;
+    border-radius: 50% !important;
     overflow: hidden !important;
     display: flex !important;
     align-items: center !important;
@@ -641,70 +651,70 @@ div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] > div {
 
 div[data-testid="stChatMessage"] img:not([data-testid="stImage"] img):not([alt]),
 div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] img {
-    width: 44px !important;
-    height: 44px !important;
-    min-width: 44px !important;
-    min-height: 44px !important;
-    max-width: 44px !important;
-    max-height: 44px !important;
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+    max-width: 36px !important;
+    max-height: 36px !important;
     object-fit: cover !important;
-    object-position: center top !important;
-    border-radius: 8px !important;
+    border-radius: 50% !important;
     display: block !important;
 }
 
 .stButton > button, .stDownloadButton > button {
-    font-family: 'Anton', sans-serif !important;
+    font-family: 'Google Sans', 'Plus Jakarta Sans', sans-serif !important;
     font-size: 0.82rem !important;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-    color: #ffffff !important;
-    background: rgba(255, 42, 133, 0.16) !important;
-    border: 1px solid rgba(0, 229, 255, 0.7) !important;
-    border-radius: 3px !important;
-    min-height: 2.5rem;
+    font-weight: 500 !important;
+    color: var(--gem-text) !important;
+    background-color: var(--gem-surface-2) !important;
+    border: 1px solid var(--gem-border) !important;
+    border-radius: 999px !important;
+    min-height: 2.4rem;
 }
 
 .stButton > button:hover, .stDownloadButton > button:hover {
-    background: linear-gradient(90deg, var(--vice-pink), var(--vice-cyan)) !important;
-    color: #090714 !important;
-    border-color: #ffffff !important;
+    background-color: var(--gem-hover) !important;
+    color: #ffffff !important;
+    border-color: var(--gem-blue) !important;
 }
 
 .stButton > button:disabled, .stDownloadButton > button:disabled {
-    opacity: 0.35 !important;
-    border-color: #475569 !important;
-    color: #94a3b8 !important;
+    opacity: 0.38 !important;
+    border-color: var(--gem-border) !important;
+    color: var(--gem-muted) !important;
 }
 
 div[data-testid="stChatInput"] textarea,
 div[data-testid="stTextInput"] input,
 div[data-testid="stTextArea"] textarea {
-    background-color: #0e0a1f !important;
-    color: #ffffff !important;
-    border: 1px solid rgba(0, 229, 255, 0.45) !important;
-    font-family: 'Space Grotesk', sans-serif !important;
-    font-size: 0.96rem !important;
+    background-color: var(--gem-surface) !important;
+    color: var(--gem-text) !important;
+    border: 1px solid var(--gem-border) !important;
+    font-family: 'Google Sans', 'Plus Jakarta Sans', sans-serif !important;
+    font-size: 0.95rem !important;
+    border-radius: 12px !important;
 }
 
 div[data-testid="stChatInput"] textarea:focus,
-div[data-testid="stTextInput"] input:focus {
-    border-color: var(--vice-pink) !important;
-    box-shadow: 0 0 12px rgba(255, 42, 133, 0.35) !important;
+div[data-testid="stTextInput"] input:focus,
+div[data-testid="stTextArea"] textarea:focus {
+    border-color: var(--gem-blue) !important;
+    box-shadow: 0 0 0 1px rgba(138, 180, 248, 0.35) !important;
 }
 
 div[data-testid="stMetric"] {
-    background: rgba(255, 42, 133, 0.08);
-    border: 1px solid rgba(0, 229, 255, 0.28);
-    padding: 0.5rem 0.7rem;
-    border-radius: 4px;
+    background-color: var(--gem-surface);
+    border: 1px solid var(--gem-border);
+    padding: 0.55rem 0.75rem;
+    border-radius: 12px;
 }
 
 div[data-testid="stMetricValue"] {
-    font-family: 'Anton', sans-serif !important;
-    color: var(--vice-gold) !important;
-    font-size: 1.3rem !important;
-    letter-spacing: 0.8px;
+    font-family: 'Google Sans', 'Plus Jakarta Sans', sans-serif !important;
+    font-weight: 600 !important;
+    color: var(--gem-blue) !important;
+    font-size: 1.25rem !important;
 }
 
 @media (max-width: 768px) {
@@ -715,29 +725,29 @@ div[data-testid="stMetricValue"] {
         padding-right: 0.75rem;
     }
 
-    .vice-header {
-        padding: 0.8rem 0.95rem;
+    .gemini-header {
+        padding: 0.85rem 1rem;
         margin-bottom: 0.75rem;
+        border-radius: 14px;
     }
 
-    .vice-title {
-        font-size: 1.75rem;
-        letter-spacing: 1.6px;
+    .gemini-title {
+        font-size: 1.35rem;
     }
 
-    .vice-subtitle {
+    .gemini-subtitle {
+        font-size: 0.72rem;
+    }
+
+    .gemini-badge {
         font-size: 0.68rem;
-        letter-spacing: 0.7px;
-    }
-
-    .vice-badge {
-        font-size: 0.65rem;
-        padding: 0.18rem 0.48rem;
+        padding: 0.18rem 0.55rem;
     }
 
     div[data-testid="stChatMessage"] {
-        padding: 0.7rem 0.78rem;
+        padding: 0.7rem 0.8rem;
         margin-bottom: 0.6rem;
+        border-radius: 14px;
     }
 
     div[data-testid="stChatMessage"] > div:first-child,
@@ -746,21 +756,21 @@ div[data-testid="stMetricValue"] {
     div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] > div,
     div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] img,
     div[data-testid="stChatMessage"] img:not([data-testid="stImage"] img):not([alt]) {
-        width: 38px !important;
-        height: 38px !important;
-        min-width: 38px !important;
-        min-height: 38px !important;
-        max-width: 38px !important;
-        max-height: 38px !important;
-        flex: 0 0 38px !important;
-        border-radius: 7px !important;
+        width: 32px !important;
+        height: 32px !important;
+        min-width: 32px !important;
+        min-height: 32px !important;
+        max-width: 32px !important;
+        max-height: 32px !important;
+        flex: 0 0 32px !important;
+        border-radius: 50% !important;
     }
 
     .stButton > button, .stDownloadButton > button {
-        font-size: 0.76rem !important;
-        padding-left: 0.45rem !important;
-        padding-right: 0.45rem !important;
-        min-height: 2.75rem;
+        font-size: 0.78rem !important;
+        padding-left: 0.5rem !important;
+        padding-right: 0.5rem !important;
+        min-height: 2.6rem;
     }
 
     div[data-testid="stMetricValue"] {
@@ -770,7 +780,7 @@ div[data-testid="stMetricValue"] {
 </style>
 """
 
-st.markdown(GTA6_CSS, unsafe_allow_html=True)
+st.markdown(GEMINI_CSS, unsafe_allow_html=True)
 
 AI_MODELS = {
     "Free // Gemini 3.5 Flash-Lite (Light)": "gemini-3.5-flash-lite",
@@ -1355,7 +1365,7 @@ def generate_ai_image(
 def format_chat_markdown(messages: list[dict], title: str) -> str:
     lines = [f"# LOG // {title}\n"]
     for m in messages:
-        author = "USER" if m["role"] == "user" else "YOUR'S PRIVATE AI"
+        author = "USER" if m["role"] == "user" else "GEMINI"
         lines.append(f"### [{author}]")
         if m.get("attachments"):
             names = ", ".join(att.get("name", "file") for att in m["attachments"])
@@ -1785,19 +1795,22 @@ if clean_key != st.session_state.active_key:
     st.session_state.active_key = clean_key
 
 status_html = (
-    f'<span class="vice-badge online">● VICE LINK ONLINE // {active_model_id.upper()} // {language_choice.upper()}</span>'
+    f'<span class="vice-badge online">● Online // {active_model_id} // {language_choice}</span>'
     if clean_key
-    else f'<span class="vice-badge">▲ STANDBY // ENTER GEMINI API KEY // {language_choice.upper()}</span>'
+    else f'<span class="gemini-badge">▲ Standby // Enter Gemini API Key // {language_choice}</span>'
 )
 
 st.markdown(
     f"""
-    <div class="vice-header">
-        <div class="vice-title">🌴 YOUR'S PRIVATE AI 🌵</div>
-        <div class="vice-subtitle">LEONIDA NIGHT TERMINAL // LIVE SEARCH, IMAGE STUDIO, WIKIPEDIA & ALL LANGUAGES</div>
+    <div class="gemini-header">
+        <div class="gemini-brand-row">
+            {header_icon_html}
+            <div class="gemini-title">Gemini</div>
+        </div>
+        <div class="gemini-subtitle">Live Search, Image Studio, Wikipedia & All Languages</div>
         {status_html}
-        <span class="vice-badge">🇮🇹 ITALIA: {_format_italian_dt()}</span>
-        <span class="vice-badge">📍 {st.session_state.origin_country.upper()} // {_get_tz_name()}</span>
+        <span class="gemini-badge">🇮🇹 Italia: {_format_italian_dt()}</span>
+        <span class="gemini-badge">📍 {st.session_state.origin_country} // {_get_tz_name()}</span>
     </div>
     """,
     unsafe_allow_html=True,
@@ -1964,7 +1977,7 @@ with tab_chat:
         st.markdown(
             """
             <div class="raw-truth-box">
-                <div class="vice-subtitle" style="margin-top:0; color:#ff77b5;">RAW TRUTH // UNFILTERED</div>
+                <div class="gemini-subtitle" style="margin-top:0; color:#f28b82;">RAW TRUTH // UNFILTERED</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1975,7 +1988,7 @@ with tab_chat:
         st.markdown(
             """
             <div class="blackops-box">
-                <div class="vice-subtitle" style="margin-top:0;">OPERATIONAL DOSSIER // SESSION</div>
+                <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">OPERATIONAL DOSSIER // SESSION</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1986,7 +1999,7 @@ with tab_chat:
         st.markdown(
             """
             <div class="blackops-box">
-                <div class="vice-subtitle" style="margin-top:0;">WHAT-IF LAB // 3 SCENARIOS</div>
+                <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">WHAT-IF LAB // 3 SCENARIOS</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1997,7 +2010,7 @@ with tab_chat:
         st.markdown(
             """
             <div class="blackops-box">
-                <div class="vice-subtitle" style="margin-top:0;">4 COMPETENZE // MATRIX</div>
+                <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">4 COMPETENZE // MATRIX</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -2100,7 +2113,7 @@ with tab_chat:
                 )
 
     submission = st.chat_input(
-        "Type in any language, ask a question, or attach photos, PDFs, or files...",
+        "Chiedi a Gemini",
         accept_file="multiple",
         file_type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "json", "md", "py"],
     )
@@ -2175,7 +2188,7 @@ with tab_live_search:
         st.markdown(
             f"""
             <div class="blackops-box">
-                <div class="vice-subtitle" style="margin-top:0;">LIVE WEB ANSWER // {ls_res.get('time', '')}</div>
+                <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">LIVE WEB ANSWER // {ls_res.get('time', '')}</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -2267,7 +2280,7 @@ with tab_image_gen:
             st.markdown(
                 f"""
                 <div class="blackops-box">
-                    <div class="vice-subtitle" style="margin-top:0;">RENDER #{len(st.session_state.generated_images) - g_idx} // {g_item['aspect']} // {g_item['time']}</div>
+                    <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">RENDER #{len(st.session_state.generated_images) - g_idx} // {g_item['aspect']} // {g_item['time']}</div>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -2342,7 +2355,7 @@ with tab_wiki:
         st.markdown(
             f"""
             <div class="blackops-box">
-                <div class="vice-subtitle" style="margin-top:0;">WIKIPEDIA // {w_res['lang'].upper()}.WIKIPEDIA.ORG</div>
+                <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">WIKIPEDIA // {w_res['lang'].upper()}.WIKIPEDIA.ORG</div>
             </div>
             """,
             unsafe_allow_html=True,
