@@ -1,5 +1,6 @@
 import base64
 import datetime
+import html
 import json
 import mimetypes
 import re
@@ -68,6 +69,15 @@ FREE_MODEL_FALLBACK_ORDER = [
     "gemini-4-hydrogen",
 ]
 
+DEFAULT_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "it-IT,it;q=0.9,en-US;q=0.8,en;q=0.7",
+}
+
 
 def _get_tz_name() -> str:
     tz_choice = st.session_state.get("timezone_choice", "Europe/Rome (Italia)")
@@ -133,16 +143,162 @@ def _resolve_wiki_lang(language_choice: str, sample_text: str = "") -> str:
     return "it"
 
 
-def _http_get_json(url: str) -> dict:
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": "AldosAIViceTerminal/1.0 (https://example.local; contact@example.local)",
-            "Accept": "application/json",
-        },
-    )
+def _http_get_text(url: str, timeout: int = 10) -> str:
+    req = urllib.request.Request(url, headers=DEFAULT_HEADERS)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        raw = resp.read()
+        encoding = resp.headers.get_content_charset() or "utf-8"
+        return raw.decode(encoding, errors="replace")
+
+
+def _http_get_json(url: str, extra_headers: dict | None = None) -> dict:
+    hdrs = {**DEFAULT_HEADERS, "Accept": "application/json"}
+    if extra_headers:
+        hdrs.update(extra_headers)
+    req = urllib.request.Request(url, headers=hdrs)
     with urllib.request.urlopen(req, timeout=10) as resp:
         return json.loads(resp.read().decode("utf-8", errors="replace"))
+
+
+def _http_post_json(url: str, payload: dict, extra_headers: dict | None = None) -> dict:
+    hdrs = {
+        **DEFAULT_HEADERS,
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+    }
+    if extra_headers:
+        hdrs.update(extra_headers)
+    body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=body, headers=hdrs, method="POST")
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        return json.loads(resp.read().decode("utf-8", errors="replace"))
+
+
+def _clean_html_text(raw_html: str) -> str:
+    no_scripts = re.sub(
+        r"<(script|style|noscript|nav|header|footer)[^>]*>.*?</\1>",
+        " ",
+        raw_html,
+        flags=re.DOTALL | re.IGNORECASE,
+    )
+    no_tags = re.sub(r"<[^>]+>", " ", no_scripts)
+    unescaped = html.unescape(no_tags)
+    return " ".join(unescaped.split())
+
+
+def _search_external_api(query: str, lang: str = "it") -> list[dict]:
+    """Usa Tavily, Serper o Brave Search se è stata inserita una chiave API."""
+    api_key = (st.session_state.get("web_search_api_key") or "").strip()
+    provider = st.session_state.get("web_search_provider", "Auto (Gratuito + API se inserita)")
+    if not api_key:
+        return []
+
+    hits: list[dict] = []
+    try:
+        if provider == "Tavily" or api_key.startswith("tvly-"):
+            data = _http_post_json(
+                "https://api.tavily.com/search",
+                {
+                    "api_key": api_key,
+                    "query": query,
+                    "search_depth": "basic",
+                    "max_results": 5,
+                    "include_answer": True,
+                },
+            )
+            if data.get("answer"):
+                hits.append({
+                    "title": "Sintesi Tavily",
+                    "uri": "",
+                    "snippet": str(data["answer"])[:450],
+                })
+            for item in (data.get("results") or [])[:5]:
+                hits.append({
+                    "title": (item.get("title") or "Fonte Web")[:100],
+                    "uri": item.get("url") or "",
+                    "snippet": (item.get("content") or "")[:350],
+                })
+        elif provider == "Brave Search":
+            q = urllib.parse.quote(query)
+            data = _http_get_json(
+                f"https://api.search.brave.com/res/v1/web/search?q={q}&count=5",
+                extra_headers={"X-Subscription-Token": api_key},
+            )
+            for item in ((data.get("web") or {}).get("results") or [])[:5]:
+                hits.append({
+                    "title": (item.get("title") or "Fonte Web")[:100],
+                    "uri": item.get("url") or "",
+                    "snippet": (item.get("description") or "")[:350],
+                })
+        elif provider == "Serper (Google)":
+            data = _http_post_json(
+                "https://google.serper.dev/search",
+                {"q": query, "gl": "it" if lang == "it" else "us", "hl": lang, "num": 5},
+                extra_headers={"X-API-KEY": api_key},
+            )
+            for item in (data.get("organic") or [])[:5]:
+                hits.append({
+                    "title": (item.get("title") or "Fonte Web")[:100],
+                    "uri": item.get("link") or "",
+                    "snippet": (item.get("snippet") or "")[:350],
+                })
+    except Exception:
+        pass
+    return hits
+
+
+def _search_ddg_html(query: str, max_results: int = 5) -> list[dict]:
+    results: list[dict] = []
+    try:
+        q = urllib.parse.quote(query)
+        url = f"https://html.duckduckgo.com/html/?q={q}"
+        page = _http_get_text(url, timeout=10)
+        blocks = re.findall(
+            r'<div[^>]*class="[^"]*result__body[^"]*"[^>]*>(.*?)</div>\s*</div>',
+            page,
+            flags=re.DOTALL,
+        )
+        if not blocks:
+            blocks = re.findall(
+                r'<a[^>]*class="[^"]*result__a[^"]*"[^>]*>.*?</a>.*?(?=<div[^>]*class="[^"]*result|$)',
+                page,
+                flags=re.DOTALL,
+            )
+        for blk in blocks[:max_results]:
+            link_m = re.search(
+                r'<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>(.*?)</a>',
+                blk,
+                flags=re.DOTALL,
+            )
+            snip_m = re.search(
+                r'<a[^>]*class="[^"]*result__snippet[^"]*"[^>]*>(.*?)</a>|<div[^>]*class="[^"]*result__snippet[^"]*"[^>]*>(.*?)</div>',
+                blk,
+                flags=re.DOTALL,
+            )
+            if link_m:
+                raw_href = html.unescape(link_m.group(1))
+                if "uddg=" in raw_href:
+                    parsed_qs = urllib.parse.parse_qs(urllib.parse.urlparse(raw_href).query)
+                    if parsed_qs.get("uddg"):
+                        raw_href = parsed_qs["uddg"][0]
+                title = _clean_html_text(link_m.group(2))
+                snippet = _clean_html_text((snip_m.group(1) or snip_m.group(2) or "") if snip_m else "")
+                if title or snippet:
+                    results.append({"title": title[:100], "uri": raw_href, "snippet": snippet[:320]})
+    except Exception:
+        pass
+    return results
+
+
+def _fetch_page_excerpt(url: str, max_chars: int = 900) -> str:
+    if not url or not url.startswith(("http://", "https://")):
+        return ""
+    try:
+        page_html = _http_get_text(url, timeout=8)
+        text = _clean_html_text(page_html)
+        return text[:max_chars]
+    except Exception:
+        return ""
 
 
 def search_wikipedia(query: str, lang: str = "it") -> dict:
@@ -196,55 +352,100 @@ def search_wikipedia(query: str, lang: str = "it") -> dict:
         return {"ok": False, "error": f"Errore Wikipedia ({safe_lang}): {exc}"}
 
 
+def _build_multi_queries(query: str) -> list[str]:
+    clean = " ".join((query or "").strip().split())
+    now_dt = _now_local()
+    year_str = now_dt.strftime("%Y")
+    date_str = now_dt.strftime("%d %B %Y")
+    queries = [clean]
+
+    q_low = clean.lower()
+    time_words = ["oggi", "adesso", "attuale", "attuali", "ultimo", "ultima", "ultimi", "ultime", "quotazione", "prezzo", "prezzi", "risultato", "classifica", "notizie", "chi è"]
+    if any(w in q_low for w in time_words) and year_str not in q_low:
+        queries.append(f"{clean} {date_str}")
+        queries.append(f"{clean} {year_str}")
+    return queries[:3]
+
+
 def _fetch_web_snippets(query: str, lang: str = "it") -> tuple[str, list[dict]]:
     snippets: list[str] = []
     sources: list[dict] = []
+    seen_uris: set[str] = set()
 
-    wiki_res = search_wikipedia(query, lang=lang)
-    if wiki_res.get("ok"):
-        snippets.append(f"[Wikipedia - {wiki_res['title']}]: {wiki_res['extract']}")
-        sources.append({"title": f"Wikipedia: {wiki_res['title']}", "uri": wiki_res["url"]})
+    def _add_source(title: str, uri: str) -> None:
+        if uri and uri.startswith(("http://", "https://")) and uri not in seen_uris:
+            seen_uris.add(uri)
+            sources.append({"title": (title or uri)[:80], "uri": uri})
 
+    # 1. API esterna dedicata (se configurata dall'utente)
+    api_hits = _search_external_api(query, lang=lang)
+    for h in api_hits:
+        if h.get("snippet"):
+            snippets.append(f"[Search - {h.get('title') or 'Web'}]: {h['snippet']}")
+        _add_source(h.get("title") or "", h.get("uri") or "")
+
+    # 2. Ricerca multi-query su DuckDuckGo HTML
+    multi_q = _build_multi_queries(query)
+    ddg_hits: list[dict] = []
+    for sq in multi_q:
+        for h in _search_ddg_html(sq, max_results=4):
+            uri = h.get("uri") or ""
+            if uri and uri not in seen_uris and all(x.get("uri") != uri for x in ddg_hits):
+                ddg_hits.append(h)
+
+    for h in ddg_hits[:6]:
+        if h.get("snippet"):
+            snippets.append(f"[Web - {h.get('title') or 'Risultato'}]: {h['snippet']}")
+        _add_source(h.get("title") or "", h.get("uri") or "")
+
+    # Lettura diretta dei primi 2 risultati per estrarre dettagli concreti
+    for h in ddg_hits[:2]:
+        deep_txt = _fetch_page_excerpt(h.get("uri") or "", max_chars=700)
+        if deep_txt:
+            snippets.append(f"[Contenuto Pagina ({h.get('title') or 'Fonte'})]: {deep_txt}")
+
+    # 3. DuckDuckGo Instant Answer API
     try:
         ddg_q = urllib.parse.quote(query)
         ddg_url = f"https://api.duckduckgo.com/?q={ddg_q}&format=json&no_html=1&skip_disambig=1"
         ddg_data = _http_get_json(ddg_url)
         abstract = (ddg_data.get("AbstractText") or "").strip()
-        abstract_url = (ddg_data.get("AbstractURL") or "").strip()
         if abstract:
-            snippets.append(f"[Web Summary]: {abstract}")
-            if abstract_url:
-                sources.append({"title": ddg_data.get("Heading") or "Fonte Web", "uri": abstract_url})
-        for topic in (ddg_data.get("RelatedTopics") or [])[:4]:
+            snippets.append(f"[Instant Summary]: {abstract}")
+            _add_source(ddg_data.get("Heading") or "DuckDuckGo", ddg_data.get("AbstractURL") or "")
+        for topic in (ddg_data.get("RelatedTopics") or [])[:3]:
             if isinstance(topic, dict) and topic.get("Text"):
                 snippets.append(f"- {topic['Text']}")
-                if topic.get("FirstURL"):
-                    sources.append({"title": topic["Text"][:60], "uri": topic["FirstURL"]})
+                _add_source(topic["Text"][:60], topic.get("FirstURL") or "")
     except Exception:
         pass
 
+    # 4. Google News RSS per notizie / aggiornamenti recenti
     try:
         rss_q = urllib.parse.quote(query)
         hl = "it" if lang == "it" else "en-US"
         gl = "IT" if lang == "it" else "US"
         ceid = "IT:it" if lang == "it" else "US:en"
         rss_url = f"https://news.google.com/rss/search?q={rss_q}&hl={hl}&gl={gl}&ceid={ceid}"
-        req = urllib.request.Request(rss_url, headers={"User-Agent": "AldosAIViceTerminal/1.0"})
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            xml_text = resp.read().decode("utf-8", errors="replace")
+        xml_text = _http_get_text(rss_url, timeout=8)
         items = re.findall(r"<item>(.*?)</item>", xml_text, re.DOTALL)[:4]
         for itm in items:
             t_m = re.search(r"<title>(.*?)</title>", itm, re.DOTALL)
             l_m = re.search(r"<link>(.*?)</link>", itm, re.DOTALL)
             d_m = re.search(r"<pubDate>(.*?)</pubDate>", itm, re.DOTALL)
             if t_m:
-                clean_title = re.sub(r"<.*?>", "", t_m.group(1)).replace("&amp;", "&").strip()
+                clean_title = html.unescape(re.sub(r"<.*?>", "", t_m.group(1))).strip()
                 pub_date = d_m.group(1).strip() if d_m else ""
                 snippets.append(f"[News {pub_date}]: {clean_title}")
-                if l_m:
-                    sources.append({"title": clean_title[:70], "uri": l_m.group(1).strip()})
+                _add_source(clean_title[:70], l_m.group(1).strip() if l_m else "")
     except Exception:
         pass
+
+    # 5. Wikipedia come integrazione enciclopedica
+    wiki_res = search_wikipedia(query, lang=lang)
+    if wiki_res.get("ok"):
+        snippets.append(f"[Wikipedia - {wiki_res['title']}]: {wiki_res['extract']}")
+        _add_source(f"Wikipedia: {wiki_res['title']}", wiki_res["url"])
 
     return "\n".join(snippets).strip(), sources
 
@@ -278,7 +479,7 @@ ASSISTANT_AVATAR = _load_avatar_source(
 PAGE_ICON = ASSISTANT_AVATAR
 
 st.set_page_config(
-    page_title="🌴 YOUR'S PRIVATE AI // VICE TERMINAL",
+    page_title="🌴 YOUR'S PRIVATE AI 🌵",
     page_icon=PAGE_ICON,
     layout="wide",
 )
@@ -420,7 +621,6 @@ div[data-testid="stChatMessage"]:nth-of-type(even) {
     border-left: 4px solid var(--vice-pink);
 }
 
-/* Uniform avatar sizing for user & assistant without shrinking attached images (stImage) */
 div[data-testid="stChatMessage"] > div:first-child,
 div[data-testid="stChatMessage"] > div:first-child > div,
 div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"],
@@ -597,7 +797,7 @@ LANGUAGE_MODES = {
 PRESETS = {
     "Netrunner // General": (
         "You are a polyglot AI assistant fluent in all languages of the world. "
-        "Reply clearly, practically, and concisely in the user's language (or the language of the prompt/file)."
+        "Reply clearly, practically, and concisely in Italian unless the user writes or asks in another language."
     ),
     "Competenze digitali e informatiche": (
         "Sei uno specialista in competenze digitali e informatiche multilingue. "
@@ -740,6 +940,12 @@ if "chats" not in st.session_state or not st.session_state.chats:
 if "active_key" not in st.session_state:
     st.session_state.active_key = ""
 
+if "web_search_api_key" not in st.session_state:
+    st.session_state.web_search_api_key = ""
+
+if "web_search_provider" not in st.session_state:
+    st.session_state.web_search_provider = "Auto (Gratuito + API se inserita)"
+
 if "price_items" not in st.session_state:
     st.session_state.price_items = {}
 
@@ -753,7 +959,7 @@ if "live_search_result" not in st.session_state:
     st.session_state.live_search_result = None
 
 if "live_search_enabled" not in st.session_state:
-    st.session_state.live_search_enabled = False
+    st.session_state.live_search_enabled = True
 
 if "infinite_loop_guard" not in st.session_state:
     st.session_state.infinite_loop_guard = True
@@ -853,6 +1059,9 @@ def build_effective_system_instruction(base_instruction: str, language_choice: s
     parts: list[str] = [
         "POLYGLOT ENGINE: You understand and can speak every language and script in the world. "
         "By default, reply in Italian unless the user writes in another language or explicitly requests another language.",
+        "GROUNDED WEB ENGINE: When live web search snippets are provided, base your answer strictly on the "
+        "provided snippets and clearly distinguish verified facts from estimates or ranges; if a live number "
+        "is not present in the snippets, say so transparently rather than inventing a figure.",
         "CORE COMPETENCE DOMAINS: Operate seamlessly across Competenze digitali e informatiche, "
         "Competenze linguistiche e comunicative, Competenze analitiche, scientifiche e di ricerca, "
         "and Competenze organizzative e progettuali.",
@@ -1033,7 +1242,10 @@ def run_live_web_query(
         f"Data odierna: {_now_local().strftime('%Y-%m-%d %H:%M')}.\n"
     )
     if web_context:
-        prompt += f"\nDati estratti dal web (Wikipedia, DuckDuckGo, News):\n{web_context}\n"
+        prompt += (
+            f"\nDati estratti dal web:\n{web_context[:6500]}\n"
+            "Usa solo i dati coerenti e recenti trovati nei risultati web, indicando date/unità/fonti."
+        )
 
     answer = _call_text_with_fallback(
         client=client,
@@ -1233,8 +1445,8 @@ def run_assistant_turn(
             api_prompt_text = (
                 f"{user_text}\n\n"
                 f"[LIVE WEB SEARCH DATA - {_now_local().strftime('%Y-%m-%d %H:%M')}]:\n"
-                f"{web_snippets}\n"
-                f"[Use the live web data above to answer accurately and reply in {target_lang_hint} "
+                f"{web_snippets[:6500]}\n"
+                f"[Use the live web data above to give an accurate answer and reply in {target_lang_hint} "
                 f"unless the user explicitly wrote in another language.]"
             )
 
@@ -1372,7 +1584,7 @@ with st.sidebar:
     st.session_state.live_search_enabled = st.checkbox(
         "GOOGLE SEARCH LIVE IN CHAT",
         value=st.session_state.live_search_enabled,
-        help="Collega la chat ai risultati web in tempo reale (Wikipedia + DuckDuckGo + News, zero 429).",
+        help="Cerca sul web tramite multi-query, pagine, notizie e API opzionale senza errori 429.",
     )
 
     st.session_state.infinite_loop_guard = st.checkbox(
@@ -1380,6 +1592,20 @@ with st.sidebar:
         value=st.session_state.infinite_loop_guard,
         help="Ruota automaticamente tra i modelli gratuiti e riprova in caso di limite temporaneo per fare domande continue.",
     )
+
+    with st.expander("Web Search API (Opzionale)"):
+        st.session_state.web_search_provider = st.selectbox(
+            "Motore API",
+            ["Auto (Gratuito + API se inserita)", "Tavily", "Brave Search", "Serper (Google)"],
+            index=0,
+        )
+        st.session_state.web_search_api_key = st.text_input(
+            "Search API Key (opzionale)",
+            type="password",
+            value=st.session_state.web_search_api_key,
+            placeholder="tvly-... / Brave / Serper",
+            help="Opzionale: se vuota usa comunque la ricerca web multi-query gratuita.",
+        )
 
     st.divider()
     st.header("SETTINGS // COUNTRY & TIMEZONE")
@@ -1905,14 +2131,14 @@ with tab_chat:
 with tab_live_search:
     st.subheader("Live Search // Chi è & Risposte Aggiornate dal Web")
     st.caption(
-        "Cerca informazioni in tempo reale sul web (es. 'Chi è il presidente degli Stati Uniti', "
-        "'Chi è il CEO di...', eventi recenti, risultati, fatti attuali) con ricerca web e fallback automatico."
+        "Cerca informazioni in tempo reale sul web su qualsiasi argomento (quotazioni, persone, notizie, "
+        "risultati, fatti attuali) con ricerca multi-query e fallback automatico."
     )
 
     ls_col1, ls_col2 = st.columns([4, 1])
     live_query = ls_col1.text_input(
         "Domanda o ricerca generale",
-        placeholder="Es. Chi è il presidente degli Stati Uniti? / Chi ha vinto l'ultimo...",
+        placeholder="Es. Quotazione oro oggi / Chi è il presidente degli Stati Uniti?...",
         key="live_search_input",
     )
     with ls_col2:
@@ -1922,8 +2148,8 @@ with tab_live_search:
 
     q_presets = st.columns(3)
     quick_live_q = ""
-    if q_presets[0].button("Presidente Stati Uniti", use_container_width=True):
-        quick_live_q = "Chi è l'attuale Presidente degli Stati Uniti e da quando è in carica?"
+    if q_presets[0].button("Quotazione Oro Oggi", use_container_width=True):
+        quick_live_q = "Qual è la quotazione dell'oro oggi in euro al grammo e all'oncia?"
     if q_presets[1].button("Presidente Consiglio Italia", use_container_width=True):
         quick_live_q = "Chi è l'attuale Presidente del Consiglio dei Ministri in Italia?"
     if q_presets[2].button("Ultime Notizie Mondo", use_container_width=True):
