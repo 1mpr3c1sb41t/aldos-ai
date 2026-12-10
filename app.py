@@ -268,7 +268,7 @@ def _load_avatar_source(candidates: list[str], fallback: str) -> str:
 
 # TOP (user) = man | BOTTOM (assistant) = woman
 USER_AVATAR = _load_avatar_source(
-    ["Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png", Immagine 2026-12-09 221953.png"],
+    ["Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png"],
     "🌴",
 )
 ASSISTANT_AVATAR = _load_avatar_source(
