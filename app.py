@@ -266,19 +266,19 @@ def _load_avatar_source(candidates: list[str], fallback: str) -> str:
     return fallback
 
 
-# TOP (user) = man | BOTTOM (assistant) = woman
+# TOP (user) = cactus fallback | BOTTOM (assistant) = palm fallback
 USER_AVATAR = _load_avatar_source(
-    ["Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png", "Immagine 2026-12-09 221953.png"],
-    "🌴",
-)
-ASSISTANT_AVATAR = _load_avatar_source(
-    ["images.png", "images.png", "images.png", "images.png", "images.png"],
+    ["Immagine 2026-12-09 221953.png", "user-avatar.png", "user_avatar.png", "uomo.png", "man.png"],
     "🌵",
 )
-PAGE_ICON = _load_avatar_source(["logo.png"], "🌴")
+ASSISTANT_AVATAR = _load_avatar_source(
+    ["images.png", "gta-vi.png", "gta_vi.png", "ragazza.png", "woman.png"],
+    "🌴",
+)
+PAGE_ICON = ASSISTANT_AVATAR
 
 st.set_page_config(
-    page_title="YOUR'S PRIVATE AI// VICE TERMINAL",
+    page_title="🌴 YOUR'S PRIVATE AI // VICE TERMINAL",
     page_icon=PAGE_ICON,
     layout="wide",
 )
@@ -852,7 +852,7 @@ def get_client(key: str) -> genai.Client:
 def build_effective_system_instruction(base_instruction: str, language_choice: str) -> str:
     parts: list[str] = [
         "POLYGLOT ENGINE: You understand and can speak every language and script in the world. "
-        "By default, reply in the exact language of the user's message or attached content unless instructed otherwise.",
+        "By default, reply in Italian unless the user writes in another language or explicitly requests another language.",
         "CORE COMPETENCE DOMAINS: Operate seamlessly across Competenze digitali e informatiche, "
         "Competenze linguistiche e comunicative, Competenze analitiche, scientifiche e di ricerca, "
         "and Competenze organizzative e progettuali.",
@@ -1143,7 +1143,7 @@ def generate_ai_image(
 def format_chat_markdown(messages: list[dict], title: str) -> str:
     lines = [f"# LOG // {title}\n"]
     for m in messages:
-        author = "USER" if m["role"] == "user" else "ALDO'S AI"
+        author = "USER" if m["role"] == "user" else "YOUR'S PRIVATE AI"
         lines.append(f"### [{author}]")
         if m.get("attachments"):
             names = ", ".join(att.get("name", "file") for att in m["attachments"])
@@ -1204,7 +1204,7 @@ def run_assistant_turn(
     temperature: float,
     language_choice: str = "Auto // Any Language in the World",
 ) -> None:
-    effective_user_text = user_text
+    api_prompt_text = user_text
     wiki_lang = _resolve_wiki_lang(language_choice, user_text)
     use_search_in_chat = bool(st.session_state.live_search_enabled) and not attachments
 
@@ -1221,7 +1221,7 @@ def run_assistant_turn(
             if w_res.get("ok"):
                 st.session_state.wiki_result = w_res
                 st.session_state.wiki_error = ""
-                effective_user_text = (
+                api_prompt_text = (
                     f"{user_text}\n\n"
                     f"[Wikipedia Source: {w_res['title']} ({w_res['lang']}.wikipedia.org) - {w_res['url']}]\n"
                     f"{w_res['extract']}"
@@ -1229,15 +1229,17 @@ def run_assistant_turn(
     elif use_search_in_chat:
         web_snippets, _ = _fetch_web_snippets(user_text, lang=wiki_lang)
         if web_snippets:
-            effective_user_text = (
+            target_lang_hint = "Italian" if language_choice == "Auto // Any Language in the World" else language_choice
+            api_prompt_text = (
                 f"{user_text}\n\n"
                 f"[LIVE WEB SEARCH DATA - {_now_local().strftime('%Y-%m-%d %H:%M')}]:\n"
                 f"{web_snippets}\n"
-                f"[Use the live web data above to answer accurately and up-to-date.]"
+                f"[Use the live web data above to answer accurately and reply in {target_lang_hint} "
+                f"unless the user explicitly wrote in another language.]"
             )
 
     update_chat_title_if_needed(chat, user_text)
-    chat["messages"].append({"role": "user", "content": effective_user_text, "attachments": attachments})
+    chat["messages"].append({"role": "user", "content": user_text, "attachments": attachments})
 
     with st.chat_message("user", avatar=USER_AVATAR):
         for att in attachments:
@@ -1251,6 +1253,17 @@ def run_assistant_turn(
 
     client = get_client(clean_key)
     contents = build_contents(chat["messages"], memory_turns)
+    if api_prompt_text != user_text and contents and contents[-1].role == "user":
+        contents[-1] = types.Content(
+            role="user",
+            parts=[types.Part.from_text(text=api_prompt_text)]
+            + [
+                types.Part.from_bytes(data=att["bytes"], mime_type=att["mime_type"])
+                for att in attachments
+                if att.get("kind") != "text_doc"
+            ],
+        )
+
     st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
 
     with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
@@ -1554,7 +1567,7 @@ status_html = (
 st.markdown(
     f"""
     <div class="vice-header">
-        <div class="vice-title">YOUR'S PRIVATE AI</div>
+        <div class="vice-title">🌴 YOUR'S PRIVATE AI 🌵</div>
         <div class="vice-subtitle">LEONIDA NIGHT TERMINAL // LIVE SEARCH, IMAGE STUDIO, WIKIPEDIA & ALL LANGUAGES</div>
         {status_html}
         <span class="vice-badge">🇮🇹 ITALIA: {_format_italian_dt()}</span>
