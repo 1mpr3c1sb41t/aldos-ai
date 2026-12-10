@@ -81,11 +81,14 @@ FAMOUS_APP_LINKS = [
     ("Perplexity", "https://www.perplexity.ai"),
     ("Grok", "https://grok.com"),
     ("WhatsApp Web", "https://web.whatsapp.com"),
+    ("Claude", "https://claude.ai"),
+    ("Copilot", "https://copilot.microsoft.com"),
     ("Google AI Studio", "https://aistudio.google.com"),
-    ("OpenRouter", "https://openrouter.ai"),
+    ("OpenRouter Free", "https://openrouter.ai/collections/free-models"),
     ("Groq Console", "https://console.groq.com"),
     ("Hugging Face", "https://huggingface.co"),
     ("GitHub", "https://github.com"),
+    ("YouTube", "https://www.youtube.com"),
 ]
 
 COUNTRY_TIMEZONES = {
@@ -131,24 +134,96 @@ LANGUAGE_WIKI_CODES = {
 }
 
 IMAGE_MODELS = {
+    "Nano Banana 3 (Default / Fast)": "gemini-2.5-flash-image",
+    "Nano Banana 2.1": "gemini-nano-banana-2.1",
+    "Nano Banana 2": "gemini-3.1-flash-image",
+    "Nano Banana 2 Lite": "gemini-3.1-flash-lite-image",
+    "Nano Banana Pro": "gemini-3-pro-image",
+    "Imagen 4": "gemini-3-pro-image-preview",
     "Gemini Image (Default / Fast)": "gemini-2.5-flash-image",
     "Gemini Image (High Quality)": "gemini-3-pro-image-preview",
+    "Custom Image Model Slug": "image:custom",
 }
 
+IMAGE_MODEL_FALLBACK_ORDER = [
+    "gemini-nano-banana-2.1",
+    "gemini-3.1-flash-image",
+    "gemini-2.5-flash-image",
+    "gemini-3.1-flash-lite-image",
+    "gemini-3-pro-image",
+    "gemini-3-pro-image-preview",
+]
+
 FREE_MODEL_FALLBACK_ORDER = [
+    "gemini-4-hydrogen",
+    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite",
     "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
+    "gemini-4-neon",
+    "gemini-4-carbon",
     "gemini-2.5-pro",
 ]
 
 AI_MODELS = {
-    "Auto (Gemini Free Tier)": "gemini-2.5-flash",
-    "Gemini Free // Flash (Balanced & Fast)": "gemini-2.5-flash",
-    "Gemini Free // Flash-Lite (Ultra Fast)": "gemini-2.5-flash-lite",
-    "Gemini Free // Pro (Deep Reasoning)": "gemini-2.5-pro",
-    "OpenRouter // openrouter/free": "openrouter:openrouter/free",
-    "OpenRouter // Custom :free Slug": "openrouter:custom",
-    "Groq // Custom Free Model Slug": "groq:custom",
+    # Gemini API & Famiglie Gemini (4 Carbon / 4 Neon / 4 Hydrogen / 3.8 / 3.5 / 3.1 / 2.5)
+    "Auto // Gemini Free Router": "gemini-4-hydrogen",
+    "Gemini // 4 Carbon": "gemini-4-carbon",
+    "Gemini // 4 Carbon Thinking": "gemini-4-carbon",
+    "Gemini // 4 Neon": "gemini-4-neon",
+    "Gemini // 4 Hydrogen (Free Tier)": "gemini-4-hydrogen",
+    "Gemini // 4 Hydrogen Thinking": "gemini-4-hydrogen",
+    "Gemini // 3.8 Flash": "gemini-3.8-flash",
+    "Gemini // 3.7 Flash (API Router)": "gemini-3.8-flash",
+    "Gemini // 3.6 Flash": "gemini-3.6-flash",
+    "Gemini // 3.5 Pro (API Router)": "gemini-3.1-pro-preview",
+    "Gemini // 3.5 Flash (API Router)": "gemini-3.8-flash",
+    "Gemini // 3.5 Flash-Lite": "gemini-3.5-flash-lite",
+    "Gemini // 3.1 Pro Preview": "gemini-3.1-pro-preview",
+    "Gemini // 3.1 Flash-Lite": "gemini-3.1-flash-lite",
+    "Gemini // 2.5 Flash": "gemini-2.5-flash",
+    "Gemini // 2.5 Flash-Lite": "gemini-2.5-flash-lite",
+    "Gemini // 2.5 Pro": "gemini-2.5-pro",
+    "Gemini // Custom Model Slug": "gemini:custom",
+    # OpenRouter Free (:free / openrouter/free)
+    "OpenRouter Free // Auto Router (openrouter/free)": "openrouter:openrouter/free",
+    "OpenRouter Free // Baidu ERNIE 5.5 Flash Preview": "openrouter:baidu/ernie-5.5-flash-preview:free",
+    "OpenRouter Free // InclusionAI Ling 3.2 Flash": "openrouter:inclusionai/ling-3.2-flash:free",
+    "OpenRouter Free // NVIDIA Nemotron 3 Ultra": "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
+    "OpenRouter Free // NVIDIA Nemotron 3.5 Super VL": "openrouter:nvidia/nemotron-3.5-super-vl:free",
+    "OpenRouter Free // NVIDIA Nemotron 3.5 Lightning": "openrouter:nvidia/nemotron-3.5-lightning:free",
+    "OpenRouter Free // NVIDIA Nemotron 3 Nano Omni": "openrouter:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "OpenRouter Free // NVIDIA Nemotron 3.5 Rerank 8B": "openrouter:nvidia/nemotron-3.5-rerank-8b:free",
+    "OpenRouter Free // NVIDIA Nemotron 3.5 Embed 8B": "openrouter:nvidia/nemotron-3.5-embed-8b:free",
+    "OpenRouter Free // NVIDIA Nemotron 3.5 Embed 1B": "openrouter:nvidia/nemotron-3.5-embed-1b:free",
+    "OpenRouter Free // Google Gemma 4 31B": "openrouter:google/gemma-4-31b-it:free",
+    "OpenRouter Free // Google Gemma 4 26B A4B": "openrouter:google/gemma-4-26b-a4b-it:free",
+    "OpenRouter Free // Meta Muse Ember 1.1": "openrouter:meta/muse-ember-1.1:free",
+    "OpenRouter Free // Liquid LFM3-1.7B": "openrouter:liquid/lfm-3-1.7b:free",
+    "OpenRouter Free // Particle-1": "openrouter:particle-ai/particle-1:free",
+    "OpenRouter Free // Perplexity Decider V1.3": "openrouter:perplexity/decider-v1.3:free",
+    "OpenRouter Free // Perplexity Decider Flash V1.3": "openrouter:perplexity/decider-flash-v1.3:free",
+    "OpenRouter Free // Recursive Flint 1.1": "openrouter:recursive/flint-v1.1:free",
+    "OpenRouter Free // ScaleDown Toolcall": "openrouter:scaledown/toolcall:free",
+    "OpenRouter Free // Custom Slug (:free)": "openrouter:custom",
+    # Groq (console.groq.com)
+    "Groq // Llama 3.1 8B Instant": "groq:llama-3.1-8b-instant",
+    "Groq // Llama 3.3 70B Versatile": "groq:llama-3.3-70b-versatile",
+    "Groq // Llama 4 Scout 17B": "groq:meta-llama/llama-4-scout-17b-16e-instruct",
+    "Groq // Meta Muse Spark Open": "groq:meta-models/muse-spark-open",
+    "Groq // MiniMax M2.7": "groq:minimaxai/minimax-m2.7",
+    "Groq // Qwen3.8 27B": "groq:qwen/qwen3.8-27b",
+    "Groq // Qwen3 32B": "groq:qwen/qwen3-32b",
+    "Groq // Kimi K2 Instruct": "groq:moonshotai/kimi-k2-instruct",
+    "Groq // GPT-OSS 120B": "groq:openai/gpt-oss-120b",
+    "Groq // GPT-OSS 20B": "groq:openai/gpt-oss-20b",
+    "Groq // Custom Slug": "groq:custom",
+    # Altri Provider OpenAI-Compatible (Hugging Face / Together / Mistral / DeepSeek)
+    "Hugging Face // Custom Inference Slug": "openai_compat:hf",
+    "Together // Custom Open-Source Slug": "openai_compat:together",
+    "Mistral // Custom Slug": "openai_compat:mistral",
+    "DeepSeek // Custom Slug": "openai_compat:deepseek",
+    # Local Free (Ollama / LM Studio)
     "Local Free // Ollama / LM Studio": "local:default",
 }
 
@@ -335,7 +410,7 @@ def _search_external_api(query: str, lang: str = "it") -> list[dict]:
     try:
         if provider == "Tavily" or api_key.startswith("tvly-"):
             data = _http_post_json(
-                "[https://api.tavily.com/search](https://api.tavily.com/search)",
+                "https://api.tavily.com/search",
                 {
                     "api_key": api_key,
                     "query": query,
@@ -360,7 +435,7 @@ def _search_external_api(query: str, lang: str = "it") -> list[dict]:
         elif provider == "Brave Search":
             q = urllib.parse.quote(query)
             data = _http_get_json(
-                f"[https://api.search.brave.com/res/v1/web/search?q=](https://api.search.brave.com/res/v1/web/search?q=){q}&count=4",
+                f"https://api.search.brave.com/res/v1/web/search?q={q}&count=4",
                 extra_headers={"X-Subscription-Token": api_key},
                 timeout=4,
             )
@@ -372,7 +447,7 @@ def _search_external_api(query: str, lang: str = "it") -> list[dict]:
                 })
         elif provider == "Serper (Google)":
             data = _http_post_json(
-                "[https://google.serper.dev/search](https://google.serper.dev/search)",
+                "https://google.serper.dev/search",
                 {"q": query, "gl": "it" if lang == "it" else "us", "hl": lang, "num": 4},
                 extra_headers={"X-API-KEY": api_key},
                 timeout=5,
@@ -392,7 +467,7 @@ def _search_ddg_html(query: str, max_results: int = 4) -> list[dict]:
     results: list[dict] = []
     try:
         q = urllib.parse.quote(query)
-        url = f"[https://html.duckduckgo.com/html/?q=](https://html.duckduckgo.com/html/?q=){q}"
+        url = f"https://html.duckduckgo.com/html/?q={q}"
         page = _http_get_text(url, timeout=4)
         blocks = re.findall(
             r'<div[^>]*class="[^"]*result__body[^"]*"[^>]*>(.*?)</div>\s*</div>',
@@ -497,7 +572,7 @@ def _cached_public_web_bundle(clean_q: str, ddg_query: str, lang: str) -> tuple[
             hl = "it" if lang == "it" else "en-US"
             gl = "IT" if lang == "it" else "US"
             ceid = "IT:it" if lang == "it" else "US:en"
-            rss_url = f"[https://news.google.com/rss/search?q=](https://news.google.com/rss/search?q=){rss_q}&hl={hl}&gl={gl}&ceid={ceid}"
+            rss_url = f"https://news.google.com/rss/search?q={rss_q}&hl={hl}&gl={gl}&ceid={ceid}"
             xml_text = _http_get_text(rss_url, timeout=4)
             items = re.findall(r"<item>(.*?)</item>", xml_text, re.DOTALL)[:3]
             out = []
@@ -616,7 +691,7 @@ header_icon_html = (
 
 GEMINI_CSS = """
 <style>
-@import url('[https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap](https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap)');
+@import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 
 :root {
     --gem-bg: #131314;
@@ -1173,6 +1248,12 @@ if "chats" not in st.session_state or not st.session_state.chats:
 if "active_key" not in st.session_state:
     st.session_state.active_key = ""
 
+if "gemini_custom_model" not in st.session_state:
+    st.session_state.gemini_custom_model = "gemini-4-hydrogen"
+
+if "image_custom_model" not in st.session_state:
+    st.session_state.image_custom_model = "gemini-nano-banana-2.1"
+
 if "openrouter_api_key" not in st.session_state:
     st.session_state.openrouter_api_key = ""
 
@@ -1183,7 +1264,16 @@ if "groq_api_key" not in st.session_state:
     st.session_state.groq_api_key = ""
 
 if "groq_custom_model" not in st.session_state:
-    st.session_state.groq_custom_model = "llama-3.3-70b-versatile"
+    st.session_state.groq_custom_model = "llama-3.1-8b-instant"
+
+if "extra_compat_api_key" not in st.session_state:
+    st.session_state.extra_compat_api_key = ""
+
+if "extra_compat_base_url" not in st.session_state:
+    st.session_state.extra_compat_base_url = "https://router.huggingface.co/v1"
+
+if "extra_compat_model" not in st.session_state:
+    st.session_state.extra_compat_model = ""
 
 if "local_llm_url" not in st.session_state:
     st.session_state.local_llm_url = "http://localhost:11434/v1"
@@ -1270,7 +1360,7 @@ if "skill_map_output" not in st.session_state:
     st.session_state.skill_map_output = ""
 
 if "selected_model_label" not in st.session_state:
-    st.session_state.selected_model_label = "Auto (Gemini Free Tier)"
+    st.session_state.selected_model_label = "Auto // Gemini Free Router"
 
 
 def _sync_model_from_top() -> None:
@@ -1283,6 +1373,20 @@ def _sync_model_from_bottom() -> None:
 
 def _sync_model_from_bar() -> None:
     st.session_state.selected_model_label = st.session_state.model_select_bar
+
+
+def _resolve_gemini_model_id(model_id: str) -> str:
+    if model_id == "gemini:custom":
+        custom_slug = (st.session_state.get("gemini_custom_model") or "").strip()
+        return custom_slug or "gemini-4-hydrogen"
+    return model_id
+
+
+def _resolve_image_model_id(model_id: str) -> str:
+    if model_id == "image:custom":
+        custom_slug = (st.session_state.get("image_custom_model") or "").strip()
+        return custom_slug or "gemini-nano-banana-2.1"
+    return model_id
 
 
 def get_active_chat() -> dict:
@@ -1316,7 +1420,7 @@ def extract_asin(text: str) -> str:
 
 
 def build_keepa_url(asin: str, domain_id: int = 8) -> str:
-    return f"[https://keepa.com/#!product/](https://keepa.com/#!product/){domain_id}-{asin}" if asin else ""
+    return f"https://keepa.com/#!product/{domain_id}-{asin}" if asin else ""
 
 
 @st.cache_resource
@@ -1416,13 +1520,16 @@ def build_contents(messages: list[dict], limit: int) -> list[types.Content]:
 
 
 def _candidate_models(primary_model_id: str) -> list[str]:
+    resolved_primary = _resolve_gemini_model_id(primary_model_id)
     if not st.session_state.get("infinite_loop_guard", True):
-        return [primary_model_id]
-    ordered = [primary_model_id] + [m for m in FREE_MODEL_FALLBACK_ORDER if m != primary_model_id]
+        return [resolved_primary]
+    ordered = [resolved_primary] + [m for m in FREE_MODEL_FALLBACK_ORDER if m != resolved_primary]
     if (st.session_state.get("groq_api_key") or "").strip():
         ordered.append("groq:custom")
     if (st.session_state.get("openrouter_api_key") or "").strip():
         ordered.append("openrouter:openrouter/free")
+    if (st.session_state.get("extra_compat_api_key") or "").strip() and (st.session_state.get("extra_compat_model") or "").strip():
+        ordered.append("openai_compat:custom")
     if (st.session_state.get("local_llm_url") or "").strip() and (st.session_state.get("local_llm_model") or "").strip():
         ordered.append("local:default")
     return ordered
@@ -1495,9 +1602,13 @@ def _external_provider_stream(
         if not or_key:
             raise RuntimeError("Inserisci una OPENROUTER API KEY nella sidebar per usare OpenRouter.")
         raw_slug = model_id.split(":", 1)[1]
-        slug = (st.session_state.get("openrouter_custom_model") or "openrouter/free").strip() if raw_slug == "custom" else raw_slug
+        slug = (
+            (st.session_state.get("openrouter_custom_model") or "openrouter/free").strip()
+            if raw_slug == "custom"
+            else raw_slug.strip()
+        )
         text = _openai_compat_complete(
-            base_url="[https://openrouter.ai/api/v1](https://openrouter.ai/api/v1)",
+            base_url="https://openrouter.ai/api/v1",
             api_key=or_key,
             model_slug=slug,
             messages=messages,
@@ -1514,11 +1625,42 @@ def _external_provider_stream(
         if not groq_key:
             raise RuntimeError("Inserisci una GROQ API KEY nella sidebar per usare Groq.")
         raw_slug = model_id.split(":", 1)[1]
-        slug = (st.session_state.get("groq_custom_model") or "").strip() if raw_slug == "custom" else raw_slug
+        slug = (
+            (st.session_state.get("groq_custom_model") or "").strip()
+            if raw_slug == "custom"
+            else raw_slug.strip()
+        )
         text = _openai_compat_complete(
-            base_url="[https://api.groq.com/openai/v1](https://api.groq.com/openai/v1)",
+            base_url="https://api.groq.com/openai/v1",
             api_key=groq_key,
             model_slug=slug,
+            messages=messages,
+            system_instruction=system_instruction,
+            temperature=temperature,
+        )
+        if text:
+            yield text
+        return
+
+    if model_id.startswith("openai_compat:"):
+        provider_tag = model_id.split(":", 1)[1]
+        default_urls = {
+            "hf": "https://router.huggingface.co/v1",
+            "together": "https://api.together.xyz/v1",
+            "mistral": "https://api.mistral.ai/v1",
+            "deepseek": "https://api.deepseek.com/v1",
+        }
+        compat_key = (st.session_state.get("extra_compat_api_key") or "").strip()
+        compat_url = (st.session_state.get("extra_compat_base_url") or default_urls.get(provider_tag, "")).strip()
+        compat_model = (st.session_state.get("extra_compat_model") or "").strip()
+        if not compat_key or not compat_url or not compat_model:
+            raise RuntimeError(
+                "Configura Extra Provider API Key, Base URL e Model Slug in 'Extra Providers (HF / Together / Mistral / DeepSeek)'."
+            )
+        text = _openai_compat_complete(
+            base_url=compat_url,
+            api_key=compat_key,
+            model_slug=compat_model,
             messages=messages,
             system_instruction=system_instruction,
             temperature=temperature,
@@ -1563,7 +1705,7 @@ def generate_stream(
         for c in contents
     ]
 
-    if model_id.startswith(("openrouter:", "groq:", "local:")):
+    if model_id.startswith(("openrouter:", "groq:", "openai_compat:", "local:")):
         yield from _external_provider_stream(model_id, msgs_fallback, system_instruction, temperature)
         return
 
@@ -1574,13 +1716,13 @@ def generate_stream(
     for attempt_round in range(2):
         for candidate_model in models_to_try:
             try:
-                if candidate_model.startswith(("openrouter:", "groq:", "local:")):
+                if candidate_model.startswith(("openrouter:", "groq:", "openai_compat:", "local:")):
                     yield from _external_provider_stream(candidate_model, msgs_fallback, system_instruction, temperature)
                     return
                 if client is None:
                     continue
                 response_stream = client.models.generate_content_stream(
-                    model=candidate_model,
+                    model=_resolve_gemini_model_id(candidate_model),
                     contents=contents,
                     config=types.GenerateContentConfig(
                         system_instruction=system_instruction,
@@ -1617,7 +1759,7 @@ def _call_text_with_fallback(
     prompt_str = contents if isinstance(contents, str) else "\n".join(
         p.text for c in contents for p in (c.parts or []) if getattr(p, "text", None)
     )
-    if model_id.startswith(("openrouter:", "groq:", "local:")):
+    if model_id.startswith(("openrouter:", "groq:", "openai_compat:", "local:")):
         return "".join(
             _external_provider_stream(
                 model_id=model_id,
@@ -1636,7 +1778,7 @@ def _call_text_with_fallback(
     for attempt_round in range(2):
         for candidate_model in models_to_try:
             try:
-                if candidate_model.startswith(("openrouter:", "groq:", "local:")):
+                if candidate_model.startswith(("openrouter:", "groq:", "openai_compat:", "local:")):
                     return "".join(
                         _external_provider_stream(
                             model_id=candidate_model,
@@ -1648,7 +1790,7 @@ def _call_text_with_fallback(
                 if client is None:
                     continue
                 resp = client.models.generate_content(
-                    model=candidate_model,
+                    model=_resolve_gemini_model_id(candidate_model),
                     contents=contents,
                     config=cfg,
                 )
@@ -1706,35 +1848,57 @@ def generate_ai_image(
     aspect_ratio: str = "1:1",
 ) -> tuple[list[dict], str]:
     full_prompt = f"{prompt.strip()}\n\nAspect ratio: {aspect_ratio}."
-    response = client.models.generate_content(
-        model=image_model_id,
-        contents=full_prompt,
-        config=types.GenerateContentConfig(
-            response_modalities=["IMAGE", "TEXT"],
-            temperature=0.7,
-        ),
+    primary_slug = _resolve_image_model_id(image_model_id)
+    candidates_slugs = (
+        [primary_slug] + [m for m in IMAGE_MODEL_FALLBACK_ORDER if m != primary_slug]
+        if st.session_state.get("infinite_loop_guard", True)
+        else [primary_slug]
     )
-    images: list[dict] = []
-    notes: list[str] = []
-    candidates = getattr(response, "candidates", None) or []
-    for cand in candidates:
-        content = getattr(cand, "content", None)
-        parts = getattr(content, "parts", None) or []
-        for idx, part in enumerate(parts):
-            inline = getattr(part, "inline_data", None)
-            if inline and getattr(inline, "data", None):
-                mime = getattr(inline, "mime_type", None) or "image/png"
-                ext = "jpg" if "jpeg" in mime else ("webp" if "webp" in mime else "png")
-                images.append(
-                    {
-                        "bytes": inline.data,
-                        "mime_type": mime,
-                        "name": f"gemini_img_{_now_local().strftime('%Y%m%d_%H%M%S')}_{idx + 1}.{ext}",
-                    }
-                )
-            elif getattr(part, "text", None):
-                notes.append(part.text)
-    return images, "\n".join(notes).strip()
+    last_err: Exception | None = None
+    last_notes = ""
+
+    for slug in candidates_slugs:
+        try:
+            response = client.models.generate_content(
+                model=slug,
+                contents=full_prompt,
+                config=types.GenerateContentConfig(
+                    response_modalities=["IMAGE", "TEXT"],
+                    temperature=0.7,
+                ),
+            )
+            images: list[dict] = []
+            notes: list[str] = []
+            candidates = getattr(response, "candidates", None) or []
+            for cand in candidates:
+                content = getattr(cand, "content", None)
+                parts = getattr(content, "parts", None) or []
+                for idx, part in enumerate(parts):
+                    inline = getattr(part, "inline_data", None)
+                    if inline and getattr(inline, "data", None):
+                        mime = getattr(inline, "mime_type", None) or "image/png"
+                        ext = "jpg" if "jpeg" in mime else ("webp" if "webp" in mime else "png")
+                        images.append(
+                            {
+                                "bytes": inline.data,
+                                "mime_type": mime,
+                                "name": f"gemini_img_{_now_local().strftime('%Y%m%d_%H%M%S')}_{idx + 1}.{ext}",
+                            }
+                        )
+                    elif getattr(part, "text", None):
+                        notes.append(part.text)
+            if images:
+                return images, "\n".join(notes).strip()
+            last_notes = "\n".join(notes).strip()
+        except Exception as err:
+            last_err = err
+            if _is_retryable_error(err):
+                continue
+            raise
+
+    if last_err is not None and not last_notes:
+        raise last_err
+    return [], last_notes
 
 
 def format_chat_markdown(messages: list[dict], title: str) -> str:
@@ -1976,6 +2140,11 @@ with st.sidebar:
         placeholder="AIzaSy...",
         help="Chiave da Google AI Studio; resta solo nella sessione browser.",
     )
+    st.session_state.gemini_custom_model = st.text_input(
+        "GEMINI MODEL SLUG (SE CUSTOM)",
+        value=st.session_state.gemini_custom_model,
+        placeholder="gemini-4-hydrogen",
+    )
     st.session_state.openrouter_api_key = st.text_input(
         "OPENROUTER API KEY (OPZIONALE)",
         type="password",
@@ -1998,8 +2167,26 @@ with st.sidebar:
     st.session_state.groq_custom_model = st.text_input(
         "GROQ MODEL SLUG",
         value=st.session_state.groq_custom_model,
-        placeholder="llama-3.3-70b-versatile",
+        placeholder="llama-3.1-8b-instant",
     )
+
+    with st.expander("Extra Providers (HF / Together / Mistral / DeepSeek)"):
+        st.session_state.extra_compat_api_key = st.text_input(
+            "Extra Provider API Key",
+            type="password",
+            value=st.session_state.extra_compat_api_key,
+            placeholder="hf_... / key...",
+        )
+        st.session_state.extra_compat_base_url = st.text_input(
+            "Base URL (OpenAI-compatible)",
+            value=st.session_state.extra_compat_base_url,
+            placeholder="https://router.huggingface.co/v1",
+        )
+        st.session_state.extra_compat_model = st.text_input(
+            "Model Slug",
+            value=st.session_state.extra_compat_model,
+            placeholder="es. Qwen/Qwen2.5-72B-Instruct",
+        )
 
     with st.expander("Local LLM (Ollama / LM Studio)"):
         st.session_state.local_llm_url = st.text_input(
@@ -2051,7 +2238,8 @@ with st.sidebar:
     st.header("HUB // APP FAMOSE & PORTALI")
     with st.expander("Collegamenti Rapidi App & AI", expanded=True):
         for app_label, app_url in FAMOUS_APP_LINKS:
-            st.markdown(f"- [{html.escape(app_label)}]({app_url})")
+            if _is_safe_url(app_url):
+                st.markdown(f"- [{html.escape(app_label)}]({app_url})")
 
     st.divider()
     st.header("SETTINGS // COUNTRY & TIMEZONE")
@@ -2242,6 +2430,7 @@ has_any_provider_key = bool(
     clean_key
     or (st.session_state.get("openrouter_api_key") or "").strip()
     or (st.session_state.get("groq_api_key") or "").strip()
+    or ((st.session_state.get("extra_compat_api_key") or "").strip() and (st.session_state.get("extra_compat_model") or "").strip())
     or (active_model_id.startswith("local:") and (st.session_state.get("local_llm_url") or "").strip())
 )
 
@@ -2745,6 +2934,14 @@ with tab_image_gen:
         st.write("")
         gen_img_clicked = st.button("GENERA IMMAGINE", use_container_width=True, key="btn_gen_img")
 
+    if IMAGE_MODELS[img_model_label] == "image:custom":
+        st.session_state.image_custom_model = st.text_input(
+            "Custom Image Model Slug",
+            value=st.session_state.image_custom_model,
+            placeholder="gemini-nano-banana-2.1",
+            key="img_custom_slug_input",
+        )
+
     if gen_img_clicked:
         if not clean_key:
             st.warning("ACCESS DENIED: enter your Gemini API Key in the sidebar first.")
@@ -2923,7 +3120,7 @@ with tab_tracker:
         prod_name = c1.text_input("Product", placeholder="e.g. NVMe SSD 1TB")
         prod_link_or_asin = c2.text_input(
             "Amazon URL or ASIN (optional)",
-            placeholder="[https://www.amazon.it/dp/B0](https://www.amazon.it/dp/B0)... or B0...",
+            placeholder="https://www.amazon.it/dp/B0... or B0...",
         )
         target_price = c3.number_input("Target (€)", min_value=0.5, max_value=20000.0, value=99.0, step=1.0)
 
