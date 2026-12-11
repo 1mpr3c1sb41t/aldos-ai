@@ -1,9 +1,13 @@
 import base64
+import contextlib
 import datetime
 import html
+import io
 import json
+import math
 import mimetypes
 import re
+import statistics
 import time
 import urllib.parse
 import urllib.request
@@ -692,6 +696,214 @@ def _fetch_web_snippets(query: str, lang: str = "it") -> tuple[str, list[dict]]:
     return "\n".join(snippets).strip(), sources
 
 
+def run_deep_research(
+    client: genai.Client | None,
+    model_id: str,
+    topic: str,
+    system_instruction: str,
+) -> dict:
+    clean_topic = " ".join((topic or "").strip().split())
+    year_str = _now_local().strftime("%Y")
+    sub_queries = [
+        clean_topic,
+        f"{clean_topic} ultimi aggiornamenti {year_str}",
+        f"{clean_topic} pro contro analisi dati",
+    ]
+    all_snippets: list[str] = []
+    all_sources: list[dict] = []
+    seen_uris: set[str] = set()
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        futures = [pool.submit(_fetch_web_snippets, sq, "it") for sq in sub_queries]
+        for fut in as_completed(futures):
+            try:
+                snip, srcs = fut.result(timeout=4.5)
+                if snip:
+                    all_snippets.append(snip)
+                for s in srcs:
+                    u = s.get("uri", "")
+                    if u and u not in seen_uris:
+                        seen_uris.add(u)
+                        all_sources.append(s)
+            except Exception:
+                pass
+
+    combined_context = "\n\n".join(all_snippets)[:6500]
+    research_prompt = (
+        f"Esegui una DEEP RESEARCH completa, ben strutturata e verificata sull'argomento: '{clean_topic}'.\n"
+        f"Data odierna: {_now_local().strftime('%Y-%m-%d')}.\n"
+        f"Fonti e dati raccolti da query multiple:\n{combined_context}\n\n"
+        "Struttura il report in:\n"
+        "1. **Sintesi Esecutiva** (i punti chiave in 4-5 righe)\n"
+        "2. **Analisi Approfondita & Dati Rilevanti**\n"
+        "3. **Pro, Contro & Rischi / Limiti**\n"
+        "4. **Conclusioni Operative**"
+    )
+    report = _call_text_with_fallback(
+        client=client,
+        model_id=model_id,
+        contents=research_prompt,
+        system_instruction=system_instruction,
+        temperature=0.25,
+    )
+    return {
+        "topic": clean_topic,
+        "sub_queries": sub_queries,
+        "report": report or "Nessun report generato.",
+        "sources": all_sources,
+        "time": _format_italian_dt(),
+    }
+
+
+def run_python_sandbox(code_str: str) -> dict:
+    blocked_tokens = (
+        "import os", "import sys", "import subprocess", "import shutil",
+        "import socket", "import pathlib", "open(", "eval(", "exec(",
+        "__import__", "builtins", "globals(", "locals(",
+    )
+    lowered = code_str.lower()
+    for tok in blocked_tokens:
+        if tok in lowered:
+            return {
+                "ok": False,
+                "stdout": "",
+                "error": f"Istruzione non consentita nella sandbox sicura: `{tok}`",
+                "result": None,
+            }
+
+    safe_builtins = {
+        "abs": abs, "all": all, "any": any, "bin": bin, "bool": bool,
+        "chr": chr, "dict": dict, "divmod": divmod, "enumerate": enumerate,
+        "filter": filter, "float": float, "format": format, "hex": hex,
+        "int": int, "isinstance": isinstance, "len": len, "list": list,
+        "map": map, "max": max, "min": min, "oct": oct, "ord": ord,
+        "pow": pow, "print": print, "range": range, "repr": repr,
+        "reversed": reversed, "round": round, "set": set, "sorted": sorted,
+        "str": str, "sum": sum, "tuple": tuple, "zip": zip,
+    }
+    env: dict = {
+        "__builtins__": safe_builtins,
+        "math": math,
+        "statistics": statistics,
+        "json": json,
+        "re": re,
+        "datetime": datetime,
+        "result": None,
+        "chart_data": None,
+    }
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            exec(code_str, env, env)
+        return {
+            "ok": True,
+            "stdout": buf.getvalue().strip(),
+            "error": "",
+            "result": env.get("result"),
+            "chart_data": env.get("chart_data"),
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "stdout": buf.getvalue().strip(),
+            "error": f"{type(exc).__name__}: {exc}",
+            "result": None,
+            "chart_data": None,
+        }
+
+
+def build_downloadable_artifact(
+    title: str,
+    body_text: str,
+    fmt: str,
+) -> tuple[bytes, str, str]:
+    safe_base = re.sub(r"[^a-zA-Z0-9_-]+", "_", (title or "documento").strip()).strip("_") or "documento"
+    fmt_up = fmt.upper()
+
+    if fmt_up == "TXT":
+        return body_text.encode("utf-8"), f"{safe_base}.txt", "text/plain"
+
+    if fmt_up == "MD":
+        md_content = f"# {title}\n\n{body_text}"
+        return md_content.encode("utf-8"), f"{safe_base}.md", "text/markdown"
+
+    if fmt_up == "HTML":
+        html_doc = f"""<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>{html.escape(title)}</title>
+<style>
+body {{ font-family: system-ui, -apple-system, sans-serif; max-width: 820px; margin: 40px auto; padding: 0 20px; line-height: 1.6; color: #1f2328; }}
+h1 {{ color: #1a73e8; border-bottom: 1px solid #d0d7de; padding-bottom: 8px; }}
+pre {{ background: #f6f8fa; padding: 14px; border-radius: 8px; overflow-x: auto; }}
+</style>
+</head>
+<body>
+<h1>{html.escape(title)}</h1>
+<div>{html.escape(body_text).replace(chr(10), '<br>')}</div>
+</body>
+</html>"""
+        return html_doc.encode("utf-8"), f"{safe_base}.html", "text/html"
+
+    if fmt_up == "CSV":
+        lines = [line.strip() for line in body_text.splitlines() if line.strip()]
+        csv_rows = []
+        for ln in lines:
+            if "|" in ln:
+                cells = [c.strip() for c in ln.strip("|").split("|")]
+                if all(set(c) <= {"-", ":"} for c in cells):
+                    continue
+                csv_rows.append(",".join(f'"{c.replace(chr(34), chr(34)*2)}"' for c in cells))
+            else:
+                csv_rows.append(f'"{ln.replace(chr(34), chr(34)*2)}"')
+        return "\n".join(csv_rows).encode("utf-8-sig"), f"{safe_base}.csv", "text/csv"
+
+    if fmt_up == "DOCX":
+        try:
+            from docx import Document
+            doc = Document()
+            doc.add_heading(title or "Documento", level=1)
+            for para in body_text.splitlines():
+                if para.strip():
+                    doc.add_paragraph(para)
+            bio = io.BytesIO()
+            doc.save(bio)
+            return bio.getvalue(), f"{safe_base}.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        except Exception:
+            rtf_escaped = body_text.replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}").replace("\n", "\\par\n")
+            rtf = f"{{\\rtf1\\ansi\\deff0 {{\\b {title}}}\\par\\par {rtf_escaped}}}"
+            return rtf.encode("utf-8"), f"{safe_base}.rtf", "application/rtf"
+
+    if fmt_up == "PDF":
+        try:
+            from reportlab.lib.pagesizes import A4
+            from reportlab.pdfgen import canvas
+            bio = io.BytesIO()
+            c = canvas.Canvas(bio, pagesize=A4)
+            width, height = A4
+            y = height - 50
+            c.setFont("Helvetica-Bold", 14)
+            c.drawString(45, y, (title or "Documento")[:85])
+            y -= 28
+            c.setFont("Helvetica", 10)
+            for raw_line in body_text.splitlines():
+                chunks = [raw_line[i:i+92] for i in range(0, max(1, len(raw_line)), 92)]
+                for ch in chunks:
+                    if y < 50:
+                        c.showPage()
+                        c.setFont("Helvetica", 10)
+                        y = height - 50
+                    c.drawString(45, y, ch)
+                    y -= 14
+            c.save()
+            return bio.getvalue(), f"{safe_base}.pdf", "application/pdf"
+        except Exception:
+            return body_text.encode("utf-8"), f"{safe_base}.txt", "text/plain"
+
+    return body_text.encode("utf-8"), f"{safe_base}.txt", "text/plain"
+
+
 def _load_avatar_source(candidates: list[str], fallback: str) -> str:
     for name in candidates:
         p = BASE_DIR / name
@@ -765,7 +977,6 @@ html, body, .stApp {
     padding-right: 1.5rem;
 }
 
-/* Animazione 3 pallini bianchi (Sto pensando / Ricerca web) */
 .gem-thinking-pill {
     display: inline-flex;
     align-items: center;
@@ -1393,6 +1604,9 @@ if "wiki_error" not in st.session_state:
 if "live_search_result" not in st.session_state:
     st.session_state.live_search_result = None
 
+if "deep_research_result" not in st.session_state:
+    st.session_state.deep_research_result = None
+
 if "live_search_enabled" not in st.session_state:
     st.session_state.live_search_enabled = True
 
@@ -1405,11 +1619,11 @@ if "generated_images" not in st.session_state:
 if "generated_songs" not in st.session_state:
     st.session_state.generated_songs = []
 
-if "music_api_endpoint" not in st.session_state:
-    st.session_state.music_api_endpoint = ""
+if "sandbox_output" not in st.session_state:
+    st.session_state.sandbox_output = None
 
-if "music_api_key" not in st.session_state:
-    st.session_state.music_api_key = ""
+if "canvas_code" not in st.session_state:
+    st.session_state.canvas_code = "<h1>Anteprima Live</h1>\n<p>Modifica il codice HTML/JS o incolla una bozza qui.</p>"
 
 if "voice_counter" not in st.session_state:
     st.session_state.voice_counter = 0
@@ -1938,7 +2152,7 @@ def run_live_web_query(
     }
 
 
-def _extract_images_from_response(response, prompt: str, aspect_ratio: str) -> tuple[list[dict], list[str]]:
+def _extract_images_from_response(response) -> tuple[list[dict], list[str]]:
     images: list[dict] = []
     notes: list[str] = []
 
@@ -1984,8 +2198,17 @@ def generate_ai_image(
     image_model_id: str,
     prompt: str,
     aspect_ratio: str = "1:1",
+    reference_image: tuple[bytes, str] | None = None,
 ) -> tuple[list[dict], str]:
     full_prompt = f"Generate a high quality image: {prompt.strip()}. Aspect ratio: {aspect_ratio}."
+    contents_payload = (
+        [
+            types.Part.from_bytes(data=reference_image[0], mime_type=reference_image[1]),
+            types.Part.from_text(text=f"Edit or transform this image according to: {full_prompt}"),
+        ]
+        if reference_image
+        else full_prompt
+    )
     primary_slug = _resolve_image_model_id(image_model_id)
     candidates_slugs = (
         [primary_slug] + [m for m in IMAGE_MODEL_FALLBACK_ORDER if m != primary_slug]
@@ -1999,13 +2222,13 @@ def generate_ai_image(
         try:
             response = client.models.generate_content(
                 model=slug,
-                contents=full_prompt,
+                contents=contents_payload,
                 config=types.GenerateContentConfig(
                     response_modalities=["IMAGE", "TEXT"],
                     temperature=0.7,
                 ),
             )
-            images, notes = _extract_images_from_response(response, prompt, aspect_ratio)
+            images, notes = _extract_images_from_response(response)
             if images:
                 return images, "\n".join(notes).strip()
             if notes:
@@ -2017,13 +2240,13 @@ def generate_ai_image(
                 try:
                     response_img_only = client.models.generate_content(
                         model=slug,
-                        contents=full_prompt,
+                        contents=contents_payload,
                         config=types.GenerateContentConfig(
                             response_modalities=["IMAGE"],
                             temperature=0.7,
                         ),
                     )
-                    images, notes = _extract_images_from_response(response_img_only, prompt, aspect_ratio)
+                    images, notes = _extract_images_from_response(response_img_only)
                     if images:
                         return images, "\n".join(notes).strip()
                 except Exception as err2:
@@ -2648,7 +2871,7 @@ st.markdown(
             {header_icon_html}
             <div class="gemini-title">Gemini</div>
         </div>
-        <div class="gemini-subtitle">Live Search, Image Studio, Music Studio, Wikipedia & All Languages</div>
+        <div class="gemini-subtitle">Deep Research, Code Interpreter, File Export, Image & Music Studio</div>
         {status_html}
         <span class="gemini-badge">📍 {html.escape(st.session_state.origin_country)} // {html.escape(_get_tz_name())}</span>
     </div>
@@ -2657,13 +2880,24 @@ st.markdown(
 )
 render_live_clock(_get_tz_name(), f"🕒 {_get_tz_name()}", clock_id="clock-header-active")
 
-tab_chat, tab_live_search, tab_image_gen, tab_music_studio, tab_wiki, tab_tracker = st.tabs([
+(
+    tab_chat,
+    tab_live_search,
+    tab_deep_research,
+    tab_image_gen,
+    tab_music_studio,
+    tab_code_canvas,
+    tab_wiki,
+    tab_tracker,
+) = st.tabs([
     "NEURAL CHAT",
-    "LIVE SEARCH // CHI È & WEB",
-    "IMAGE STUDIO // GENERA IMMAGINI",
-    "MUSIC STUDIO // AI CANZONI",
-    "WIKIPEDIA // LOOKUP",
-    "PRICE TRACKER // KEEPA",
+    "LIVE SEARCH",
+    "DEEP RESEARCH",
+    "IMAGE STUDIO",
+    "MUSIC STUDIO",
+    "CODE & DOCS",
+    "WIKIPEDIA",
+    "PRICE TRACKER",
 ])
 
 with tab_chat:
@@ -2918,8 +3152,21 @@ with tab_chat:
         "",
     )
     if last_assistant_msg:
-        with st.expander("📋 Copia ultima risposta (testo pulito)"):
+        with st.expander("📋 Copia o Esporta Ultima Risposta (Word / PDF / MD / TXT)"):
             st.code(last_assistant_msg, language=None)
+            exp_c1, exp_c2 = st.columns([1.5, 1])
+            export_fmt = exp_c1.selectbox("Formato file", ["DOCX", "PDF", "MD", "HTML", "TXT"], index=0, key="chat_export_fmt")
+            file_bytes, file_name, file_mime = build_downloadable_artifact(active_chat["title"], last_assistant_msg, export_fmt)
+            with exp_c2:
+                st.write("")
+                st.download_button(
+                    f"SCARICA .{export_fmt}",
+                    data=file_bytes,
+                    file_name=file_name,
+                    mime=file_mime,
+                    use_container_width=True,
+                    key="dl_last_chat_artifact",
+                )
 
     if regenerate_clicked:
         if not has_any_provider_key:
@@ -3140,16 +3387,93 @@ with tab_live_search:
             active_chat["messages"].append({"role": "assistant", "content": ls_res["answer"]})
             st.success("Domanda e risposta aggiunte a NEURAL CHAT.")
 
-with tab_image_gen:
-    st.subheader("Image Studio // Genera Immagini con AI")
+with tab_deep_research:
+    st.subheader("Deep Research // Ricerca Approfondita Multi-Step")
     st.caption(
-        "Descrivi l'immagine che vuoi creare, scegli modello e formato, "
-        "oppure invia l'immagine generata direttamente nella Neural Chat."
+        "Lancia 3 ricerche parallele su angolazioni diverse (panoramica, aggiornamenti recenti, pro/contro e dati) "
+        "e genera un dossier completo esportabile."
+    )
+
+    dr_col1, dr_col2 = st.columns([4, 1])
+    dr_topic = dr_col1.text_input(
+        "Argomento di ricerca approfondita",
+        placeholder="Es. Stato attuale delle batterie allo stato solido / Confronto mutui tasso fisso vs variabile...",
+        key="deep_research_topic",
+    )
+    with dr_col2:
+        st.write("")
+        st.write("")
+        dr_clicked = st.button("AVVIA RESEARCH", use_container_width=True, key="btn_deep_research")
+
+    if dr_clicked:
+        if not has_any_provider_key:
+            st.warning("ACCESS DENIED: enter an API Key or configure a local model first.")
+        elif not dr_topic.strip():
+            st.warning("Inserisci un argomento da analizzare.")
+        else:
+            dr_anim = st.empty()
+            dr_anim.markdown(thinking_dots_html("Deep Research multi-query in corso..."), unsafe_allow_html=True)
+            try:
+                client = get_client(clean_key) if clean_key else None
+                st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
+                st.session_state.deep_research_result = run_deep_research(
+                    client, active_model_id, dr_topic.strip(), system_instruction
+                )
+            except Exception as e:
+                st.error(f"Errore Deep Research: {e}")
+            finally:
+                dr_anim.empty()
+
+    dr_res = st.session_state.deep_research_result
+    if isinstance(dr_res, dict) and dr_res.get("report"):
+        st.markdown(
+            f"""
+            <div class="gemini-info-box">
+                <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">DEEP RESEARCH REPORT // {html.escape(dr_res.get('time', ''))}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.markdown(dr_res["report"])
+        if dr_res.get("sources"):
+            with st.expander(f"Fonti Raccolte ({len(dr_res['sources'])})"):
+                for src in dr_res["sources"]:
+                    if _is_safe_url(src.get("uri", "")):
+                        st.markdown(f"- [{html.escape(src['title'])}]({src['uri']})")
+
+        drc1, drc2 = st.columns(2)
+        with drc1:
+            dr_bytes, dr_fname, dr_mime = build_downloadable_artifact(dr_res["topic"], dr_res["report"], "DOCX")
+            st.download_button(
+                "SCARICA REPORT (.DOCX)",
+                data=dr_bytes,
+                file_name=dr_fname,
+                mime=dr_mime,
+                use_container_width=True,
+                key="dl_dr_docx",
+            )
+        with drc2:
+            if st.button("INVIA REPORT IN NEURAL CHAT", use_container_width=True, key="push_dr_chat"):
+                update_chat_title_if_needed(active_chat, f"Research: {dr_res['topic']}")
+                active_chat["messages"].append({"role": "user", "content": f"Deep Research: {dr_res['topic']}", "attachments": []})
+                active_chat["messages"].append({"role": "assistant", "content": dr_res["report"]})
+                st.success("Report inviato in NEURAL CHAT.")
+
+with tab_image_gen:
+    st.subheader("Image Studio // Genera & Modifica Immagini con AI")
+    st.caption(
+        "Crea immagini da zero oppure carica un'immagine di partenza per modificarla/trasformarla con prompt."
+    )
+
+    ref_img_file = st.file_uploader(
+        "Immagine di riferimento opzionale (per Image-to-Image / Editing)",
+        type=["png", "jpg", "jpeg", "webp"],
+        key="img_studio_ref_upload",
     )
 
     img_prompt = st.text_area(
-        "Descrizione dell'immagine (Prompt)",
-        placeholder="Es. Un'auto sportiva al tramonto sul lungomare con luci calde, stile fotorealistico...",
+        "Descrizione dell'immagine o della modifica (Prompt)",
+        placeholder="Es. Un'auto sportiva al tramonto sul lungomare con luci calde / Oppure: trasforma la foto caricata in stile cyberpunk...",
         height=100,
         key="img_studio_prompt",
     )
@@ -3181,11 +3505,17 @@ with tab_image_gen:
             try:
                 client = get_client(clean_key)
                 st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
+                ref_tuple = (
+                    (ref_img_file.getvalue(), ref_img_file.type or "image/png")
+                    if ref_img_file is not None
+                    else None
+                )
                 imgs, img_notes = generate_ai_image(
                     client,
                     IMAGE_MODELS[img_model_label],
                     img_prompt.strip(),
                     aspect_ratio=img_aspect,
+                    reference_image=ref_tuple,
                 )
                 if imgs:
                     for item_img in imgs:
@@ -3431,6 +3761,88 @@ with tab_music_studio:
                         "content": s_item["content"],
                     })
                     st.success("Canzone inviata in NEURAL CHAT.")
+
+with tab_code_canvas:
+    st.subheader("Code Interpreter, Canvas & File Generator")
+    st.caption(
+        "Esegui codice Python in sandbox per calcoli e grafici, visualizza anteprime HTML/JS live o esporta documenti Word/PDF/CSV."
+    )
+
+    tool_mode = st.radio(
+        "Strumento",
+        ["Python Code Interpreter (Calcoli & Grafici)", "Canvas Live Preview (HTML/CSS/JS)", "Document & File Generator (.DOCX/.PDF/.CSV)"],
+        horizontal=True,
+        key="code_canvas_mode",
+    )
+
+    if tool_mode.startswith("Python"):
+        py_code = st.text_area(
+            "Codice Python (usa print() per output, assegna a `result` o `chart_data` per grafici)",
+            value="import math\ndati = [round(math.sin(x/2)*10 + 15, 2) for x in range(12)]\nresult = f'Media: {sum(dati)/len(dati):.2f}, Max: {max(dati)}'\nchart_data = dati\nprint(result)",
+            height=160,
+            key="py_sandbox_input",
+        )
+        if st.button("ESEGUI CODICE PYTHON", use_container_width=True, key="btn_run_py"):
+            st.session_state.sandbox_output = run_python_sandbox(py_code)
+
+        sb_res = st.session_state.sandbox_output
+        if isinstance(sb_res, dict):
+            if not sb_res.get("ok"):
+                st.error(sb_res.get("error", "Errore di esecuzione."))
+            else:
+                if sb_res.get("stdout"):
+                    st.code(sb_res["stdout"], language="text")
+                if sb_res.get("result") is not None:
+                    st.success(f"Risultato: {sb_res['result']}")
+                if sb_res.get("chart_data") is not None:
+                    st.line_chart(sb_res["chart_data"], height=220)
+
+    elif tool_mode.startswith("Canvas"):
+        st.session_state.canvas_code = st.text_area(
+            "Codice HTML / CSS / JavaScript",
+            value=st.session_state.canvas_code,
+            height=180,
+            key="canvas_editor_area",
+        )
+        c_prev1, c_prev2 = st.columns(2)
+        with c_prev1:
+            st.download_button(
+                "SCARICA PAGINA (.HTML)",
+                data=st.session_state.canvas_code.encode("utf-8"),
+                file_name="canvas_preview.html",
+                mime="text/html",
+                use_container_width=True,
+                key="dl_canvas_html",
+            )
+        with c_prev2:
+            if st.button("CARICA ULTIMO BLOCCO CODICE DALLA CHAT", use_container_width=True, key="load_code_from_chat"):
+                code_match = re.search(r"```(?:html|xml|javascript|js)?\n(.*?)```", last_assistant_msg, re.DOTALL | re.IGNORECASE)
+                if code_match:
+                    st.session_state.canvas_code = code_match.group(1).strip()
+                    st.rerun()
+                else:
+                    st.info("Nessun blocco di codice trovato nell'ultima risposta della chat.")
+        st.markdown("**Anteprima Live:**")
+        components.html(st.session_state.canvas_code, height=320, scrolling=True)
+
+    else:
+        doc_title = st.text_input("Titolo del documento", value="Relazione Progetto", key="doc_gen_title")
+        doc_body = st.text_area(
+            "Contenuto (puoi incollare testo o tabelle con | colonna1 | colonna2 | per CSV)",
+            value=last_assistant_msg or "Scrivi qui il contenuto da esportare...",
+            height=180,
+            key="doc_gen_body",
+        )
+        doc_fmt = st.selectbox("Formato di esportazione", ["DOCX", "PDF", "CSV", "MD", "HTML", "TXT"], index=0, key="doc_gen_fmt")
+        d_bytes, d_name, d_mime = build_downloadable_artifact(doc_title, doc_body, doc_fmt)
+        st.download_button(
+            f"GENERA E SCARICA {d_name}",
+            data=d_bytes,
+            file_name=d_name,
+            mime=d_mime,
+            use_container_width=True,
+            key="btn_dl_custom_doc",
+        )
 
 with tab_wiki:
     st.subheader("Wikipedia // Knowledge Lookup")
