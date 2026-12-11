@@ -303,12 +303,11 @@ def _extract_domain(url: str) -> str:
 
 
 def _try_scrape_price_from_url(url: str) -> tuple[float | None, str]:
-    """Prova a leggere un prezzo in EUR/USD da qualunque URL pubblico; restituisce (prezzo, nota)."""
+    """Prova a leggere un prezzo da qualunque URL pubblico; restituisce (prezzo, nota)."""
     if not _is_safe_url(url):
         return None, "URL non valido"
     try:
         raw_page = _http_get_text(url.strip(), timeout=4)
-        # Cerca meta tag o JSON-LD price se presenti
         meta_match = re.search(
             r'(?:property|name|itemprop)=["\'](?:product:price:amount|price|og:price:amount)["\'][^>]*content=["\']([0-9]+(?:[.,][0-9]{1,2})?)["\']',
             raw_page,
@@ -330,7 +329,6 @@ def _try_scrape_price_from_url(url: str) -> tuple[float | None, str]:
             raw_num = (m1 or m2 or "").strip()
             if not raw_num:
                 continue
-            # Gestione separatore migliaia vs decimali
             if "," in raw_num and "." in raw_num:
                 norm = raw_num.replace(".", "").replace(",", ".")
             elif "," in raw_num:
@@ -984,7 +982,7 @@ ASSISTANT_AVATAR = GEMINI_ICON
 PAGE_ICON = GEMINI_ICON
 
 st.set_page_config(
-    page_title="Gemini",
+    page_title="Gemini AI",
     page_icon=PAGE_ICON,
     layout="wide",
 )
@@ -1023,22 +1021,12 @@ html, body, .stApp {
     font-family: 'Google Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
-div[data-testid="stAppViewContainer"] {
-    flex-direction: row-reverse !important;
-}
-
-section[data-testid="stSidebar"] {
-    background-color: #1e1f20;
-    border-left: 1px solid #2c2e31;
-    border-right: none !important;
-}
-
 .main .block-container {
-    max-width: 980px;
-    padding-top: 1rem;
+    max-width: 1120px;
+    padding-top: 1.15rem;
     padding-bottom: 2.2rem;
-    padding-left: 1.5rem;
-    padding-right: 1.5rem;
+    padding-left: 1.8rem;
+    padding-right: 1.8rem;
 }
 
 .gem-thinking-pill {
@@ -1094,48 +1082,55 @@ section[data-testid="stSidebar"] {
     }
 }
 
+section[data-testid="stSidebar"] {
+    background-color: var(--gem-surface);
+    border-right: 1px solid #2e3136;
+}
+
 section[data-testid="stSidebar"] h1,
 section[data-testid="stSidebar"] h2,
 section[data-testid="stSidebar"] h3 {
     font-family: 'Google Sans', 'Plus Jakarta Sans', sans-serif;
     font-weight: 600;
-    color: #9aa0a6 !important;
-    font-size: 0.78rem !important;
-    letter-spacing: 0.4px;
+    color: var(--gem-blue) !important;
+    letter-spacing: 0.3px;
 }
 
 .gemini-header {
-    max-width: 980px;
-    margin: 0 auto 0.85rem auto;
+    max-width: 1120px;
+    margin: 0 auto 1rem auto;
     background-color: var(--gem-surface);
     border: 1px solid #2e3136;
-    padding: 0.8rem 1.1rem;
+    border-top: 3px solid var(--gem-blue-bright);
+    padding: 1rem 1.25rem;
     border-radius: 18px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.32);
 }
 
 .gemini-brand-row {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.65rem;
 }
 
 .gemini-brand-logo {
-    width: 24px;
-    height: 24px;
+    width: 28px;
+    height: 28px;
     object-fit: contain;
     border-radius: 50%;
-    flex: 0 0 24px;
+    flex: 0 0 28px;
+    background: transparent;
 }
 
 .gemini-brand-glyph {
-    font-size: 1.35rem;
+    font-size: 1.55rem;
     line-height: 1;
     color: var(--gem-blue);
 }
 
 .gemini-title {
     font-family: 'Google Sans', 'Plus Jakarta Sans', sans-serif;
-    font-size: 1.35rem;
+    font-size: 1.55rem;
     font-weight: 500;
     letter-spacing: -0.2px;
     line-height: 1.15;
@@ -1145,10 +1140,27 @@ section[data-testid="stSidebar"] h3 {
 
 .gemini-subtitle {
     font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     color: var(--gem-muted);
-    margin-top: 0.2rem;
+    margin-top: 0.25rem;
     word-break: break-word;
+}
+
+.gemini-badge {
+    display: inline-block;
+    background-color: var(--gem-blue-tint);
+    border: 1px solid rgba(138, 180, 248, 0.45);
+    color: var(--gem-blue);
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.24rem 0.68rem;
+    border-radius: 999px;
+    letter-spacing: 0.3px;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .gemini-info-box {
@@ -1156,32 +1168,18 @@ section[data-testid="stSidebar"] h3 {
     border: 1px solid #2e3136;
     border-left: 3px solid var(--gem-blue-bright);
     border-radius: 14px;
-    padding: 0.8rem 1rem;
-    margin: 0.6rem 0 0.85rem 0;
+    padding: 0.85rem 1rem;
+    margin: 0.65rem 0 0.95rem 0;
 }
 
-.gemini-composer-shell {
-    background-color: #1e1f20;
-    border: 1px solid #2f3136;
-    border-radius: 24px;
-    padding: 0.55rem 0.8rem 0.55rem 0.8rem;
-    margin-top: 0.6rem;
-    margin-bottom: 0.4rem;
-}
-
-.gemini-composer-top-row {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    margin-bottom: 0.1rem;
-}
-
-.gemini-expand-icon {
-    color: #9aa0a6;
-    font-size: 0.85rem;
-    line-height: 1;
-    padding: 2px 4px;
-    user-select: none;
+.gemini-composer-box {
+    background-color: var(--gem-surface);
+    border: 1px solid #2e3136;
+    border-top: 2px solid var(--gem-blue-bright);
+    border-radius: 18px;
+    padding: 0.95rem 1rem 0.75rem 1rem;
+    margin-top: 0.75rem;
+    margin-bottom: 0.5rem;
 }
 
 div[data-testid="stChatMessage"] {
@@ -1236,7 +1234,7 @@ div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] img {
     background-color: #282a2c !important;
     border: 1px solid #3c4043 !important;
     border-radius: 999px !important;
-    min-height: 2.2rem;
+    min-height: 2.3rem;
 }
 
 .stButton > button:hover, .stDownloadButton > button:hover {
@@ -1245,74 +1243,31 @@ div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] img {
     border-color: #5f6368 !important;
 }
 
-button[data-testid="stBaseButton-primary"],
-div.gem-send-btn .stButton > button {
-    background-color: #4c8df6 !important;
-    border: none !important;
-    color: #0b1426 !important;
-    font-weight: 700 !important;
-    border-radius: 50% !important;
-    width: 38px !important;
-    height: 38px !important;
-    min-width: 38px !important;
-    min-height: 38px !important;
-    padding: 0 !important;
+button[data-testid="stBaseButton-primary"] {
+    background-color: #1a73e8 !important;
+    border: 1px solid #4285f4 !important;
+    color: #ffffff !important;
+    font-weight: 600 !important;
 }
 
-button[data-testid="stBaseButton-primary"]:hover,
-div.gem-send-btn .stButton > button:hover {
-    background-color: #6ea4f9 !important;
-    color: #0b1426 !important;
-}
-
-div.gem-plus-btn .stButton > button {
-    background-color: transparent !important;
-    border: none !important;
-    color: #e3e3e3 !important;
-    font-size: 1.35rem !important;
-    font-weight: 400 !important;
-    min-height: 36px !important;
-    padding: 0 6px !important;
-}
-
-div.gem-plus-btn .stButton > button:hover {
-    background-color: rgba(255, 255, 255, 0.08) !important;
-    border-radius: 50% !important;
-}
-
-div.gem-composer-input div[data-testid="stTextInput"] input {
-    background-color: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
-    padding-left: 0 !important;
-    padding-right: 0 !important;
-    font-size: 0.96rem !important;
-    color: #e3e3e3 !important;
-}
-
-div.gem-composer-input div[data-testid="stTextInput"] input:focus {
-    border: none !important;
-    box-shadow: none !important;
-}
-
-div.gem-auto-select div[data-baseweb="select"] > div {
-    background-color: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
-    color: #e3e3e3 !important;
-    font-size: 0.85rem !important;
+button[data-testid="stBaseButton-primary"]:hover {
+    background-color: #1557b0 !important;
+    color: #ffffff !important;
 }
 
 @media (max-width: 768px) {
     .main .block-container {
-        padding-top: 0.85rem;
+        padding-top: 0.95rem;
         padding-bottom: 2rem;
-        padding-left: 0.75rem;
-        padding-right: 0.75rem;
+        padding-left: 0.85rem;
+        padding-right: 0.85rem;
     }
-    .gemini-composer-shell {
-        border-radius: 20px;
-        padding: 0.5rem 0.65rem;
+    .gemini-header {
+        padding: 0.85rem 0.95rem;
+        border-radius: 14px;
+    }
+    .gemini-title {
+        font-size: 1.25rem;
     }
 }
 </style>
@@ -1487,11 +1442,8 @@ if "chats" not in st.session_state or not st.session_state.chats:
     st.session_state.chats = [first]
     st.session_state.active_chat_id = first["id"]
 
-if "plus_menu_open" not in st.session_state:
-    st.session_state.plus_menu_open = False
-
-if "plus_active_tool" not in st.session_state:
-    st.session_state.plus_active_tool = ""
+if "composer_open" not in st.session_state:
+    st.session_state.composer_open = False
 
 if "composer_draft_text" not in st.session_state:
     st.session_state.composer_draft_text = ""
@@ -2196,7 +2148,6 @@ def generate_ai_image(
             if notes:
                 last_notes = "\n".join(notes).strip()
 
-            # Secondo tentativo esplicito con solo IMAGE se il modello ha restituito solo testo
             cfg_img_only = types.GenerateContentConfig(
                 response_modalities=["IMAGE"],
                 temperature=0.7,
@@ -2462,52 +2413,14 @@ if st.session_state.selected_model_label not in model_keys:
     st.session_state.selected_model_label = "Auto"
 
 with st.sidebar:
-    sb_top1, sb_top2 = st.columns([5, 1])
-    with sb_top1:
-        st.markdown(
-            f'<div class="gemini-brand-row">{header_icon_html}<span class="gemini-title">Gemini</span></div>',
-            unsafe_allow_html=True,
-        )
-    with sb_top2:
-        filter_toggle = st.button("⏷", key="sb_filter_toggle", help="Filtra chat e strumenti")
-
-    filter_query = ""
-    if filter_toggle or st.session_state.get("sb_filter_open", False):
-        st.session_state.sb_filter_open = True
-        filter_query = st.text_input(
-            "Filtra chat o strumenti",
-            placeholder="Cerca...",
-            label_visibility="collapsed",
-        ).strip().lower()
-
-    if st.button("✎  Nuova chat", use_container_width=True, key="sb_new_chat"):
+    st.markdown("### SESSIONS")
+    if st.button("Nuova chat", use_container_width=True):
         new_c = make_chat("Nuova chat")
         st.session_state.chats.insert(0, new_c)
         st.session_state.active_chat_id = new_c["id"]
         st.rerun()
 
-    sb_tool = st.radio(
-        "Sezione",
-        [
-            "Chat",
-            "Raccolta (Immagini & File)",
-            "Pianificato (Tracker & Research)",
-            "Personalizza (API, Modelli & Stile)",
-            "Altro (Musica, Code & Wiki)",
-        ],
-        label_visibility="collapsed",
-        key="sb_nav_section",
-    )
-
-    st.markdown("**Tutte**")
-    filtered_chats = [
-        (idx, chat)
-        for idx, chat in enumerate(st.session_state.chats)
-        if not filter_query
-        or filter_query in chat["title"].lower()
-        or any(filter_query in m.get("content", "").lower() for m in chat["messages"])
-    ]
-    for idx, chat in filtered_chats:
+    for idx, chat in enumerate(st.session_state.chats):
         is_current = chat["id"] == active_chat["id"]
         c_sel, c_del = st.columns([6, 1])
         with c_sel:
@@ -2561,98 +2474,99 @@ with st.sidebar:
             except Exception as e:
                 st.error(f"Backup non valido: {e}")
 
-    with st.expander("API Keys, Modelli & Impostazioni"):
-        api_key = st.text_input(
-            "GEMINI API KEY",
-            type="password",
-            placeholder="AIzaSy...",
+    st.divider()
+    st.markdown("### CONFIG")
+    api_key = st.text_input(
+        "GEMINI API KEY",
+        type="password",
+        placeholder="AIzaSy...",
+    )
+    sb_m_idx = model_keys.index(st.session_state.selected_model_label)
+    st.selectbox(
+        "Modello / Provider",
+        model_keys,
+        index=sb_m_idx,
+        key="sidebar_model_select",
+        on_change=_sync_model_from_sidebar,
+    )
+    st.session_state.gemini_custom_model = st.text_input(
+        "Gemini Model Slug (Custom)",
+        value=st.session_state.gemini_custom_model,
+    )
+    st.session_state.openrouter_api_key = st.text_input(
+        "OPENROUTER API KEY",
+        type="password",
+        value=st.session_state.openrouter_api_key,
+    )
+    st.session_state.openrouter_custom_model = st.text_input(
+        "OpenRouter Slug",
+        value=st.session_state.openrouter_custom_model,
+    )
+    st.session_state.groq_api_key = st.text_input(
+        "GROQ API KEY",
+        type="password",
+        value=st.session_state.groq_api_key,
+    )
+    st.session_state.groq_custom_model = st.text_input(
+        "Groq Model Slug",
+        value=st.session_state.groq_custom_model,
+    )
+    st.session_state.live_search_enabled = st.checkbox(
+        "Ricerca Live in Chat",
+        value=st.session_state.live_search_enabled,
+    )
+    st.session_state.infinite_loop_guard = st.checkbox(
+        "Auto-Rotate & Retry",
+        value=st.session_state.infinite_loop_guard,
+    )
+    lang_keys = list(LANGUAGE_MODES.keys())
+    language_choice = st.selectbox("Lingua", lang_keys, index=0)
+    if language_choice == "Custom Language":
+        st.session_state.custom_language_rule = st.text_input(
+            "Regola lingua",
+            value=st.session_state.custom_language_rule,
         )
-        sb_m_idx = model_keys.index(st.session_state.selected_model_label)
-        st.selectbox(
-            "Modello / Provider",
-            model_keys,
-            index=sb_m_idx,
-            key="sidebar_model_select",
-            on_change=_sync_model_from_sidebar,
-        )
-        st.session_state.gemini_custom_model = st.text_input(
-            "Gemini Model Slug (Custom)",
-            value=st.session_state.gemini_custom_model,
-        )
-        st.session_state.openrouter_api_key = st.text_input(
-            "OPENROUTER API KEY",
-            type="password",
-            value=st.session_state.openrouter_api_key,
-        )
-        st.session_state.openrouter_custom_model = st.text_input(
-            "OpenRouter Slug",
-            value=st.session_state.openrouter_custom_model,
-        )
-        st.session_state.groq_api_key = st.text_input(
-            "GROQ API KEY",
-            type="password",
-            value=st.session_state.groq_api_key,
-        )
-        st.session_state.groq_custom_model = st.text_input(
-            "Groq Model Slug",
-            value=st.session_state.groq_custom_model,
-        )
-        st.session_state.live_search_enabled = st.checkbox(
-            "Ricerca Live in Chat",
-            value=st.session_state.live_search_enabled,
-        )
-        st.session_state.infinite_loop_guard = st.checkbox(
-            "Auto-Rotate & Retry",
-            value=st.session_state.infinite_loop_guard,
-        )
-        lang_keys = list(LANGUAGE_MODES.keys())
-        language_choice = st.selectbox("Lingua", lang_keys, index=0)
-        if language_choice == "Custom Language":
-            st.session_state.custom_language_rule = st.text_input(
-                "Regola lingua",
-                value=st.session_state.custom_language_rule,
-            )
-        preset_keys = list(PRESETS.keys())
-        preset_choice = st.selectbox("Modulo", preset_keys, index=0)
-        base_instruction = (
-            st.text_area("Direttiva modulo", value="Reply in the user's language.")
-            if preset_choice == "Custom // Personalizzato"
-            else PRESETS[preset_choice]
-        )
-        st.session_state.behavior_prompt = st.text_area(
-            "Comportamento",
-            value=st.session_state.behavior_prompt,
-        )
-        st.session_state.response_style_prompt = st.text_area(
-            "Stile risposta",
-            value=st.session_state.response_style_prompt,
-        )
-        st.session_state.anti_fuffa_mode = st.checkbox("Anti-Fuffa", value=st.session_state.anti_fuffa_mode)
-        st.session_state.raw_truth_mode = st.checkbox("Raw Truth", value=st.session_state.raw_truth_mode)
-        st.session_state.devils_advocate_mode = st.checkbox("Devil's Advocate", value=st.session_state.devils_advocate_mode)
-        st.session_state.dual_layer_mode = st.checkbox("Engine Room (Flash + Detail)", value=st.session_state.dual_layer_mode)
-        temperature = st.slider("Creatività", 0.0, 1.5, 0.3, 0.1)
-        memory_turns = st.slider("Memoria (turni)", 2, 50, 12, 2)
+    preset_keys = list(PRESETS.keys())
+    preset_choice = st.selectbox("Modulo", preset_keys, index=0)
+    base_instruction = (
+        st.text_area("Direttiva modulo", value="Reply in the user's language.")
+        if preset_choice == "Custom // Personalizzato"
+        else PRESETS[preset_choice]
+    )
+    st.session_state.behavior_prompt = st.text_area(
+        "Comportamento",
+        value=st.session_state.behavior_prompt,
+    )
+    st.session_state.response_style_prompt = st.text_area(
+        "Stile risposta",
+        value=st.session_state.response_style_prompt,
+    )
+    st.session_state.anti_fuffa_mode = st.checkbox("Anti-Fuffa", value=st.session_state.anti_fuffa_mode)
+    st.session_state.raw_truth_mode = st.checkbox("Raw Truth", value=st.session_state.raw_truth_mode)
+    st.session_state.devils_advocate_mode = st.checkbox("Devil's Advocate", value=st.session_state.devils_advocate_mode)
+    st.session_state.dual_layer_mode = st.checkbox("Engine Room (Flash + Detail)", value=st.session_state.dual_layer_mode)
+    temperature = st.slider("Creatività", 0.0, 1.5, 0.3, 0.1)
+    memory_turns = st.slider("Memoria (turni)", 2, 50, 12, 2)
 
-        country_keys = list(COUNTRY_TIMEZONES.keys())
-        c_idx = country_keys.index(st.session_state.origin_country) if st.session_state.origin_country in country_keys else 0
-        sel_c = st.selectbox("Paese", country_keys, index=c_idx)
-        if sel_c != st.session_state.origin_country:
-            st.session_state.origin_country = sel_c
-            if sel_c != "Altro / Custom":
-                _sync_timezone_with_country()
-        tz_opts = list(TIMEZONES.keys()) + ["Custom"]
-        t_idx = tz_opts.index(st.session_state.timezone_choice) if st.session_state.timezone_choice in tz_opts else 0
-        st.session_state.timezone_choice = st.selectbox("Timezone", tz_opts, index=t_idx)
-        if st.session_state.timezone_choice == "Custom":
-            st.session_state.custom_timezone = st.text_input("IANA Timezone", value=st.session_state.custom_timezone)
+    country_keys = list(COUNTRY_TIMEZONES.keys())
+    c_idx = country_keys.index(st.session_state.origin_country) if st.session_state.origin_country in country_keys else 0
+    sel_c = st.selectbox("Paese", country_keys, index=c_idx)
+    if sel_c != st.session_state.origin_country:
+        st.session_state.origin_country = sel_c
+        if sel_c != "Altro / Custom":
+            _sync_timezone_with_country()
+    tz_opts = list(TIMEZONES.keys()) + ["Custom"]
+    t_idx = tz_opts.index(st.session_state.timezone_choice) if st.session_state.timezone_choice in tz_opts else 0
+    st.session_state.timezone_choice = st.selectbox("Timezone", tz_opts, index=t_idx)
+    if st.session_state.timezone_choice == "Custom":
+        st.session_state.custom_timezone = st.text_input("IANA Timezone", value=st.session_state.custom_timezone)
 
-        if st.button("Svuota chat corrente", use_container_width=True):
-            active_chat["messages"] = []
-            st.rerun()
+    if st.button("Svuota chat corrente", use_container_width=True):
+        active_chat["messages"] = []
+        st.rerun()
 
     st.divider()
-    render_live_clock(_get_tz_name(), "🕒 Ora", clock_id="clock-sb-right")
+    render_live_clock(_get_tz_name(), "🕒 Ora", clock_id="clock-sb-left")
     st.caption(f"📍 {st.session_state.origin_country} · {len(active_chat['messages'])} msg")
 
 system_instruction = build_effective_system_instruction(base_instruction, language_choice)
@@ -2672,370 +2586,318 @@ has_any_provider_key = bool(
     or (active_model_id.startswith("local:") and (st.session_state.get("local_llm_url") or "").strip())
 )
 
-if sb_tool == "Raccolta (Immagini & File)":
-    st.subheader("Raccolta // Immagini AI & Esportazione File")
-    ref_img_file = st.file_uploader(
-        "Immagine di riferimento (opzionale per modifica)",
-        type=["png", "jpg", "jpeg", "webp"],
-        key="img_studio_ref_upload",
-    )
-    img_prompt = st.text_area(
-        "Descrivi l'immagine o la modifica",
-        placeholder="Es. Tramonto sul mare in stile fotorealistico...",
-        height=90,
-        key="raccolta_img_prompt",
-    )
-    ic1, ic2, ic3, ic4 = st.columns([2, 1, 1, 1])
-    img_model_label = ic1.selectbox("Modello Immagini", list(IMAGE_MODELS.keys()), index=0, key="raccolta_img_model")
-    img_aspect = ic2.selectbox("Formato", ["1:1", "16:9", "9:16", "4:3", "3:4"], index=0, key="raccolta_img_aspect")
-    img_size = ic3.selectbox("Risoluzione", ["Auto", "1K", "2K"], index=0, key="raccolta_img_size")
-    with ic4:
-        st.write("")
-        gen_img_clicked = st.button("Genera", use_container_width=True, key="raccolta_btn_gen")
+st.markdown(
+    f"""
+    <div class="gemini-header">
+        <div class="gemini-brand-row">
+            {header_icon_html}
+            <h1 class="gemini-title">Gemini</h1>
+        </div>
+        <div class="gemini-subtitle">
+            {html.escape(active_model_label)} · {html.escape(language_choice)} · {html.escape(st.session_state.origin_country)}
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
-    if gen_img_clicked:
-        if not clean_key:
-            st.warning("Inserisci prima la GEMINI API KEY nella sidebar a destra.")
-        elif not img_prompt.strip():
-            st.warning("Scrivi una descrizione per l'immagine.")
-        else:
-            img_anim = st.empty()
-            img_anim.markdown(thinking_dots_html("Generazione immagine in corso..."), unsafe_allow_html=True)
-            try:
-                ref_t = (ref_img_file.getvalue(), ref_img_file.type or "image/png") if ref_img_file else None
-                imgs, notes = generate_ai_image(
-                    get_client(clean_key),
-                    IMAGE_MODELS[img_model_label],
-                    img_prompt.strip(),
-                    aspect_ratio=img_aspect,
-                    reference_image=ref_t,
-                    image_size=img_size,
-                )
-                if imgs:
-                    for item_img in imgs:
-                        st.session_state.generated_images.insert(0, {
-                            "bytes": item_img["bytes"],
-                            "mime_type": item_img["mime_type"],
-                            "name": item_img["name"],
-                            "prompt": img_prompt.strip(),
-                            "aspect": img_aspect,
-                            "time": _format_italian_dt(),
-                            "notes": notes,
-                        })
-                    st.success("Immagine generata.")
-                else:
-                    st.warning(notes or "Nessuna immagine restituita: prova un altro modello immagine o controlla la chiave API.")
-            except Exception as e:
-                st.error(f"Errore immagine: {e}")
-            finally:
-                img_anim.empty()
-
-    for g_idx, g_item in enumerate(st.session_state.generated_images):
-        st.image(g_item["bytes"], caption=g_item["prompt"], use_container_width=True)
-        st.download_button("Scarica immagine", data=g_item["bytes"], file_name=g_item["name"], mime=g_item["mime_type"], key=f"dl_img_{g_idx}")
-
-elif sb_tool == "Pianificato (Tracker & Research)":
-    st.subheader("Deep Research & Price Tracker Universale (Qualsiasi Sito)")
-    dr_topic = st.text_input("Argomento Deep Research", placeholder="Es. Stato batterie stato solido...")
-    if st.button("Avvia Deep Research") and has_any_provider_key and dr_topic.strip():
-        st.session_state.deep_research_result = run_deep_research(
-            get_client(clean_key) if clean_key else None, active_model_id, dr_topic.strip(), system_instruction
-        )
-    if isinstance(st.session_state.deep_research_result, dict) and st.session_state.deep_research_result.get("report"):
-        st.markdown(st.session_state.deep_research_result["report"])
-
-    st.divider()
-    st.caption("Traccia qualsiasi prodotto da qualunque sito web inserendo l'URL (o anche solo nome e prezzo).")
-    with st.form("add_tracker_form", clear_on_submit=True):
-        c1, c2, c3 = st.columns([2, 2.5, 1])
-        prod_name = c1.text_input("Prodotto", placeholder="Es. Monitor 27\" / Scarpe / SSD")
-        prod_url = c2.text_input("URL prodotto (qualsiasi sito o ASIN)", placeholder="[https://www.esempio.it/prodotto](https://www.esempio.it/prodotto)...")
-        target_p = c3.number_input("Target (€)", min_value=0.1, max_value=100000.0, value=99.0, step=1.0)
-
-        t1, t2, t3 = st.columns([2, 1.5, 1])
-        curr_p = t1.number_input("Prezzo attuale (€) (0 = prova lettura da URL)", min_value=0.0, max_value=100000.0, value=0.0, step=0.5)
-        auto_fetch_url = t2.checkbox("Prova a leggere prezzo dall'URL", value=True)
-        keepa_domain = t3.selectbox(
-            "Keepa (se ASIN)",
-            options=[("IT (8)", 8), ("COM (1)", 1), ("DE (3)", 3)],
-            format_func=lambda x: x[0],
-        )
-        submitted_track = st.form_submit_button("Salva / Aggiorna prezzo")
-
-    if submitted_track:
-        if not prod_name.strip():
-            st.warning("Inserisci il nome del prodotto.")
-        else:
-            key_id = prod_name.strip()
-            clean_url = prod_url.strip()
-            domain_name = _extract_domain(clean_url)
-            asin = extract_asin(clean_url)
-            keepa_link = build_keepa_url(asin, keepa_domain[1])
-            final_price = float(curr_p)
-            price_note = "Inserito manualmente"
-
-            if auto_fetch_url and clean_url:
-                scraped_p, scraped_note = _try_scrape_price_from_url(clean_url)
-                if scraped_p is not None and final_price <= 0:
-                    final_price = scraped_p
-                    price_note = scraped_note
-                elif scraped_p is not None and final_price > 0:
-                    price_note = f"Manuale ({final_price:.2f} €) · Pagina: {scraped_p:.2f} €"
-                else:
-                    price_note = scraped_note
-
-            if final_price <= 0:
-                st.warning(f"Impossibile ricavare il prezzo automaticamente ({price_note}). Inserisci il prezzo attuale in €.")
+for msg in active_chat["messages"]:
+    avatar = ASSISTANT_AVATAR if msg["role"] == "assistant" else USER_AVATAR
+    with st.chat_message(msg["role"], avatar=avatar):
+        for att in msg.get("attachments", []):
+            if att.get("kind") == "image" and "bytes" in att:
+                st.image(att["bytes"], caption=att.get("name", "image"), use_container_width=True)
+            elif att.get("kind") == "audio" and "bytes" in att:
+                st.audio(att["bytes"], format=att.get("mime_type", "audio/wav"))
             else:
-                now_str = _now_local().strftime("%d/%m %H:%M")
-                if key_id not in st.session_state.price_items:
-                    st.session_state.price_items[key_id] = {
-                        "url": clean_url,
-                        "site": domain_name or "Manuale",
-                        "asin": asin,
-                        "keepa_url": keepa_link,
-                        "target": float(target_p),
-                        "note": price_note,
-                        "history": [],
-                    }
-                else:
-                    st.session_state.price_items[key_id]["target"] = float(target_p)
-                    st.session_state.price_items[key_id]["note"] = price_note
-                    if clean_url:
-                        st.session_state.price_items[key_id]["url"] = clean_url
-                        st.session_state.price_items[key_id]["site"] = domain_name or st.session_state.price_items[key_id].get("site", "Web")
-                    if asin:
-                        st.session_state.price_items[key_id]["asin"] = asin
-                        st.session_state.price_items[key_id]["keepa_url"] = keepa_link
+                st.caption(f"📎 {att.get('name', 'file')}")
+        if msg.get("content"):
+            st.markdown(msg["content"])
 
-                st.session_state.price_items[key_id]["history"].append({"data": now_str, "prezzo": final_price})
-                st.success(f"Salvato {key_id}: {final_price:.2f} € ({price_note}).")
+last_assistant_msg = next(
+    (m.get("content", "") for m in reversed(active_chat["messages"]) if m.get("role") == "assistant"),
+    "",
+)
+if last_assistant_msg:
+    with st.expander("Esporta ultima risposta (.DOCX / .PDF / .MD / .TXT)"):
+        exp_fmt = st.selectbox("Formato", ["DOCX", "PDF", "MD", "HTML", "TXT"], index=0, key="chat_export_fmt")
+        f_bytes, f_name, f_mime = build_downloadable_artifact(active_chat["title"], last_assistant_msg, exp_fmt)
+        st.download_button(f"Scarica .{exp_fmt}", data=f_bytes, file_name=f_name, mime=f_mime, key="dl_last_chat_artifact")
 
-    tracked_names = [n for n, info in st.session_state.price_items.items() if info.get("history")]
-    if tracked_names:
-        sel_p = st.selectbox("Seleziona prodotto salvato", tracked_names, key="sel_universal_tracker_prod")
-        p_info = st.session_state.price_items[sel_p]
-        hist = p_info["history"]
-        prices = [h["prezzo"] for h in hist]
-        latest_p = prices[-1]
-        min_p = min(prices)
-        max_p = max(prices)
-        avg_p = sum(prices) / len(prices)
-        tgt_p = p_info["target"]
+with st.expander("Immagini AI, Deep Research, Price Tracker Universale & Sandbox"):
+    sub_tab_img, sub_tab_price, sub_tab_dr, sub_tab_code = st.tabs([
+        "Immagini AI",
+        "Price Tracker (Qualsiasi Sito)",
+        "Deep Research",
+        "Python & Wiki",
+    ])
 
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("ATTUALE", f"{latest_p:.2f} €")
-        m2.metric("TARGET", f"{tgt_p:.2f} €", delta=f"{latest_p - tgt_p:+.2f} €")
-        m3.metric("MIN / MAX", f"{min_p:.2f} / {max_p:.2f} €")
-        m4.metric("MEDIA", f"{avg_p:.2f} €")
-
-        if p_info.get("url") and _is_safe_url(p_info["url"]):
-            st.markdown(f"**Sito:** `{p_info.get('site') or 'Web'}` · [Apri pagina prodotto]({p_info['url']})")
-        if p_info.get("keepa_url") and _is_safe_url(p_info["keepa_url"]):
-            st.markdown(f"**Keepa:** [Apri grafico Keepa]({p_info['keepa_url']})")
-        if p_info.get("note"):
-            st.caption(f"Nota: {p_info['note']}")
-
-        st.line_chart({row["data"]: row["prezzo"] for row in hist}, height=200)
-
-        act_c1, act_c2 = st.columns(2)
-        if act_c1.button("Ricontrolla ora dall'URL", use_container_width=True, key="btn_recheck_url"):
-            if p_info.get("url") and _is_safe_url(p_info["url"]):
-                sp, sn = _try_scrape_price_from_url(p_info["url"])
-                if sp is not None:
-                    p_info["history"].append({"data": _now_local().strftime("%d/%m %H:%M"), "prezzo": sp})
-                    p_info["note"] = sn
-                    st.success(f"Aggiornato a {sp:.2f} € ({sn}).")
-                    st.rerun()
-                else:
-                    st.warning(f"Impossibile leggere il prezzo ora: {sn}")
-            else:
-                st.info("Nessun URL salvato per questo prodotto.")
-        if act_c2.button("Rimuovi prodotto", use_container_width=True, key="btn_del_tracker_prod"):
-            del st.session_state.price_items[sel_p]
-            st.rerun()
-
-elif sb_tool == "Personalizza (API, Modelli & Stile)":
-    st.subheader("Personalizza // API, Modelli & Istruzioni")
-    st.info("Usa i campi in 'API Keys, Modelli & Impostazioni' nella sidebar a destra per configurare chiavi, modelli e stile.")
-
-elif sb_tool == "Altro (Musica, Code & Wiki)":
-    st.subheader("Code Interpreter, Canvas, Musica & Wikipedia")
-    py_code = st.text_area("Python Sandbox", value="import math\nchart_data = [round(math.sin(i/2)*10+12, 2) for i in range(10)]\nresult = f'Max: {max(chart_data)}'\nprint(result)", height=110)
-    if st.button("Esegui Python"):
-        st.session_state.sandbox_output = run_python_sandbox(py_code)
-    if isinstance(st.session_state.sandbox_output, dict) and st.session_state.sandbox_output.get("ok"):
-        st.code(st.session_state.sandbox_output.get("stdout", ""))
-        if st.session_state.sandbox_output.get("chart_data"):
-            st.line_chart(st.session_state.sandbox_output["chart_data"], height=180)
-
-    w_q = st.text_input("Cerca su Wikipedia", placeholder="Es. Alan Turing")
-    if st.button("Cerca Wiki") and w_q.strip():
-        st.session_state.wiki_result = search_wikipedia(w_q.strip(), lang="it")
-    if isinstance(st.session_state.wiki_result, dict) and st.session_state.wiki_result.get("ok"):
-        st.markdown(f"**{st.session_state.wiki_result['title']}**: {st.session_state.wiki_result['extract']}")
-
-else:
-    for msg in active_chat["messages"]:
-        avatar = ASSISTANT_AVATAR if msg["role"] == "assistant" else USER_AVATAR
-        with st.chat_message(msg["role"], avatar=avatar):
-            for att in msg.get("attachments", []):
-                if att.get("kind") == "image" and "bytes" in att:
-                    st.image(att["bytes"], caption=att.get("name", "image"), use_container_width=True)
-                elif att.get("kind") == "audio" and "bytes" in att:
-                    st.audio(att["bytes"], format=att.get("mime_type", "audio/wav"))
-                else:
-                    st.caption(f"📎 {att.get('name', 'file')}")
-            if msg.get("content"):
-                st.markdown(msg["content"])
-
-    last_assistant_msg = next(
-        (m.get("content", "") for m in reversed(active_chat["messages"]) if m.get("role") == "assistant"),
-        "",
-    )
-    if last_assistant_msg:
-        with st.expander("Esporta ultima risposta (.DOCX / .PDF / .MD / .TXT)"):
-            exp_fmt = st.selectbox("Formato", ["DOCX", "PDF", "MD", "HTML", "TXT"], index=0, key="chat_export_fmt")
-            f_bytes, f_name, f_mime = build_downloadable_artifact(active_chat["title"], last_assistant_msg, exp_fmt)
-            st.download_button(f"Scarica .{exp_fmt}", data=f_bytes, file_name=f_name, mime=f_mime, key="dl_last_chat_artifact")
-
-    st.markdown('<div class="gemini-composer-shell">', unsafe_allow_html=True)
-    st.markdown('<div class="gemini-composer-top-row"><span class="gemini-expand-icon" title="Espandi">⤢</span></div>', unsafe_allow_html=True)
-
-    st.markdown('<div class="gem-composer-input">', unsafe_allow_html=True)
-    typed_prompt = st.text_input(
-        "Chiedi a Gemini",
-        value=st.session_state.composer_draft_text,
-        placeholder="Chiedi a Gemini",
-        label_visibility="collapsed",
-        key="main_composer_text",
-    )
-    st.markdown("</div>", unsafe_allow_html=True)
-
-    c_plus, c_space, c_auto, c_mic, c_send = st.columns([0.55, 4.2, 1.35, 0.55, 0.65])
-    with c_plus:
-        st.markdown('<div class="gem-plus-btn">', unsafe_allow_html=True)
-        if st.button("+", key="btn_plus_menu", help="Inserisci file, foto, voce o strumenti"):
-            st.session_state.plus_menu_open = not st.session_state.plus_menu_open
-            st.rerun()
-        st.markdown("</div>", unsafe_allow_html=True)
-
-    with c_auto:
-        st.markdown('<div class="gem-auto-select">', unsafe_allow_html=True)
-        bar_idx = model_keys.index(st.session_state.selected_model_label)
-        st.selectbox(
-            "Modello",
-            model_keys,
-            index=bar_idx,
-            key="composer_model_select",
-            label_visibility="collapsed",
-            on_change=_sync_model_from_bar,
-        )
-        st.markdown("</div>", unsafe_allow_html=True)
-
-    with c_mic:
-        mic_clicked = st.button("🎙", key="btn_mic_toggle", help="Registra messaggio vocale")
-
-    with c_send:
-        st.markdown('<div class="gem-send-btn">', unsafe_allow_html=True)
-        send_clicked = st.button("↑", key="btn_send_prompt", help="Invia")
-        st.markdown("</div>", unsafe_allow_html=True)
-
-    st.markdown("</div>", unsafe_allow_html=True)
-
-    if mic_clicked:
-        st.session_state.plus_active_tool = "voice" if st.session_state.plus_active_tool != "voice" else ""
-
-    if st.session_state.plus_menu_open:
-        st.markdown('<div class="gemini-info-box">', unsafe_allow_html=True)
-        p1, p2, p3, p4 = st.columns(4)
-        if p1.button("📄 Inserisci file", use_container_width=True, key="plus_opt_file"):
-            st.session_state.plus_active_tool = "file"
-        if p2.button("🖼️ Foto", use_container_width=True, key="plus_opt_photo"):
-            st.session_state.plus_active_tool = "photo"
-        if p3.button("🎙️ Voce", use_container_width=True, key="plus_opt_voice"):
-            st.session_state.plus_active_tool = "voice"
-        if p4.button("✨ Genera foto AI", use_container_width=True, key="plus_opt_genimg"):
-            st.session_state.plus_active_tool = "genimg"
-        st.markdown("</div>", unsafe_allow_html=True)
-
-    attached_files_list = []
-    if st.session_state.plus_active_tool == "file":
-        up_docs = st.file_uploader(
-            "Inserisci file (PDF, TXT, CSV, JSON, MD, PY)",
-            type=["pdf", "txt", "csv", "json", "md", "py"],
-            accept_multiple_files=True,
-            key="plus_file_uploader",
-        )
-        if up_docs:
-            attached_files_list.extend(up_docs)
-    elif st.session_state.plus_active_tool == "photo":
-        up_imgs = st.file_uploader(
-            "Inserisci foto (PNG, JPG, WEBP)",
+    with sub_tab_img:
+        ref_img_file = st.file_uploader(
+            "Immagine di riferimento (opzionale)",
             type=["png", "jpg", "jpeg", "webp"],
-            accept_multiple_files=True,
-            key="plus_photo_uploader",
+            key="img_studio_ref_upload",
         )
-        if up_imgs:
-            attached_files_list.extend(up_imgs)
-    elif st.session_state.plus_active_tool == "voice":
-        voice_data = st.audio_input("Registra audio", key=f"voice_rec_{st.session_state.voice_counter}")
-        if voice_data is not None and st.button("Invia audio", key="btn_send_voice_now"):
-            if not clean_key:
-                st.warning("Inserisci la GEMINI API KEY nella sidebar a destra.")
-            else:
-                st.session_state.voice_counter += 1
-                run_assistant_turn(
-                    active_chat,
-                    "Ascolta questo messaggio vocale e rispondi in modo chiaro.",
-                    [{"kind": "audio", "name": "voice.wav", "mime_type": voice_data.type or "audio/wav", "bytes": voice_data.getvalue()}],
-                    clean_key,
-                    active_model_id,
-                    memory_turns,
-                    system_instruction,
-                    temperature,
-                    language_choice,
-                )
-    elif st.session_state.plus_active_tool == "genimg":
-        gen_p = st.text_input("Descrivi la foto da generare", key="plus_genimg_prompt")
-        if st.button("Crea foto", key="plus_genimg_run") and clean_key and gen_p.strip():
-            try:
-                imgs, notes = generate_ai_image(get_client(clean_key), "gemini-nano-banana-3", gen_p.strip())
-                if imgs:
-                    for item_img in imgs:
-                        st.session_state.generated_images.insert(0, {
-                            "bytes": item_img["bytes"],
-                            "mime_type": item_img["mime_type"],
-                            "name": item_img["name"],
-                            "prompt": gen_p.strip(),
-                            "aspect": "1:1",
-                            "time": _format_italian_dt(),
-                            "notes": notes,
-                        })
-                        st.image(item_img["bytes"], caption=gen_p.strip(), use_container_width=True)
-                else:
-                    st.warning(notes or "Nessuna immagine restituita dal modello.")
-            except Exception as e:
-                st.error(f"Errore generazione foto: {e}")
+        img_prompt = st.text_area(
+            "Descrivi l'immagine da generare o modificare",
+            placeholder="Es. Tramonto sul mare in stile fotorealistico...",
+            height=80,
+            key="raccolta_img_prompt",
+        )
+        ic1, ic2, ic3, ic4 = st.columns([2, 1, 1, 1])
+        img_model_label = ic1.selectbox("Modello Immagini", list(IMAGE_MODELS.keys()), index=0, key="raccolta_img_model")
+        img_aspect = ic2.selectbox("Formato", ["1:1", "16:9", "9:16", "4:3", "3:4"], index=0, key="raccolta_img_aspect")
+        img_size = ic3.selectbox("Risoluzione", ["Auto", "1K", "2K"], index=0, key="raccolta_img_size")
+        with ic4:
+            st.write("")
+            gen_img_clicked = st.button("Genera", use_container_width=True, key="raccolta_btn_gen")
 
-    if send_clicked:
-        clean_p = (typed_prompt or "").strip()
-        if not has_any_provider_key:
-            st.warning("Inserisci una API Key nella sidebar a destra (in 'API Keys, Modelli & Impostazioni').")
-        elif not clean_p and not attached_files_list:
-            st.warning("Scrivi un messaggio o allega un file/foto tramite il pulsante +.")
-        else:
-            st.session_state.composer_draft_text = ""
-            prep_atts = prepare_uploaded_attachments(attached_files_list)
-            eff_p = clean_p or "Analizza il file o la foto allegata."
-            run_assistant_turn(
-                active_chat,
-                eff_p,
-                prep_atts,
-                clean_key,
-                active_model_id,
-                memory_turns,
-                system_instruction,
-                temperature,
-                language_choice,
+        if gen_img_clicked:
+            if not clean_key:
+                st.warning("Inserisci la GEMINI API KEY nella sidebar.")
+            elif not img_prompt.strip():
+                st.warning("Scrivi una descrizione per l'immagine.")
+            else:
+                img_anim = st.empty()
+                img_anim.markdown(thinking_dots_html("Generazione immagine in corso..."), unsafe_allow_html=True)
+                try:
+                    ref_t = (ref_img_file.getvalue(), ref_img_file.type or "image/png") if ref_img_file else None
+                    imgs, notes = generate_ai_image(
+                        get_client(clean_key),
+                        IMAGE_MODELS[img_model_label],
+                        img_prompt.strip(),
+                        aspect_ratio=img_aspect,
+                        reference_image=ref_t,
+                        image_size=img_size,
+                    )
+                    if imgs:
+                        for item_img in imgs:
+                            st.session_state.generated_images.insert(0, {
+                                "bytes": item_img["bytes"],
+                                "mime_type": item_img["mime_type"],
+                                "name": item_img["name"],
+                                "prompt": img_prompt.strip(),
+                                "aspect": img_aspect,
+                                "time": _format_italian_dt(),
+                                "notes": notes,
+                            })
+                        st.success("Immagine generata.")
+                    else:
+                        st.warning(notes or "Nessuna immagine restituita: prova un altro modello immagine.")
+                except Exception as e:
+                    st.error(f"Errore immagine: {e}")
+                finally:
+                    img_anim.empty()
+
+        for g_idx, g_item in enumerate(st.session_state.generated_images):
+            st.image(g_item["bytes"], caption=g_item["prompt"], use_container_width=True)
+            st.download_button("Scarica immagine", data=g_item["bytes"], file_name=g_item["name"], mime=g_item["mime_type"], key=f"dl_img_{g_idx}")
+
+    with sub_tab_price:
+        st.caption("Traccia qualsiasi prodotto da qualunque sito web inserendo l'URL (o anche solo nome e prezzo).")
+        with st.form("add_tracker_form", clear_on_submit=True):
+            c1, c2, c3 = st.columns([2, 2.5, 1])
+            prod_name = c1.text_input("Prodotto", placeholder="Es. Monitor 27\" / Scarpe / SSD")
+            prod_url = c2.text_input("URL prodotto (qualsiasi sito o ASIN)", placeholder="[https://www.esempio.it/prodotto](https://www.esempio.it/prodotto)...")
+            target_p = c3.number_input("Target (€)", min_value=0.1, max_value=100000.0, value=99.0, step=1.0)
+
+            t1, t2, t3 = st.columns([2, 1.5, 1])
+            curr_p = t1.number_input("Prezzo attuale (€) (0 = prova lettura da URL)", min_value=0.0, max_value=100000.0, value=0.0, step=0.5)
+            auto_fetch_url = t2.checkbox("Prova a leggere prezzo dall'URL", value=True)
+            keepa_domain = t3.selectbox(
+                "Keepa (se ASIN)",
+                options=[("IT (8)", 8), ("COM (1)", 1), ("DE (3)", 3)],
+                format_func=lambda x: x[0],
             )
+            submitted_track = st.form_submit_button("Salva / Aggiorna prezzo")
+
+        if submitted_track:
+            if not prod_name.strip():
+                st.warning("Inserisci il nome del prodotto.")
+            else:
+                key_id = prod_name.strip()
+                clean_url = prod_url.strip()
+                domain_name = _extract_domain(clean_url)
+                asin = extract_asin(clean_url)
+                keepa_link = build_keepa_url(asin, keepa_domain[1])
+                final_price = float(curr_p)
+                price_note = "Inserito manualmente"
+
+                if auto_fetch_url and clean_url:
+                    scraped_p, scraped_note = _try_scrape_price_from_url(clean_url)
+                    if scraped_p is not None and final_price <= 0:
+                        final_price = scraped_p
+                        price_note = scraped_note
+                    elif scraped_p is not None and final_price > 0:
+                        price_note = f"Manuale ({final_price:.2f} €) · Pagina: {scraped_p:.2f} €"
+                    else:
+                        price_note = scraped_note
+
+                if final_price <= 0:
+                    st.warning(f"Impossibile ricavare il prezzo automaticamente ({price_note}). Inserisci il prezzo attuale in €.")
+                else:
+                    now_str = _now_local().strftime("%d/%m %H:%M")
+                    if key_id not in st.session_state.price_items:
+                        st.session_state.price_items[key_id] = {
+                            "url": clean_url,
+                            "site": domain_name or "Manuale",
+                            "asin": asin,
+                            "keepa_url": keepa_link,
+                            "target": float(target_p),
+                            "note": price_note,
+                            "history": [],
+                        }
+                    else:
+                        st.session_state.price_items[key_id]["target"] = float(target_p)
+                        st.session_state.price_items[key_id]["note"] = price_note
+                        if clean_url:
+                            st.session_state.price_items[key_id]["url"] = clean_url
+                            st.session_state.price_items[key_id]["site"] = domain_name or st.session_state.price_items[key_id].get("site", "Web")
+                        if asin:
+                            st.session_state.price_items[key_id]["asin"] = asin
+                            st.session_state.price_items[key_id]["keepa_url"] = keepa_link
+
+                    st.session_state.price_items[key_id]["history"].append({"data": now_str, "prezzo": final_price})
+                    st.success(f"Salvato {key_id}: {final_price:.2f} € ({price_note}).")
+
+        tracked_names = [n for n, info in st.session_state.price_items.items() if info.get("history")]
+        if tracked_names:
+            sel_p = st.selectbox("Seleziona prodotto salvato", tracked_names, key="sel_universal_tracker_prod")
+            p_info = st.session_state.price_items[sel_p]
+            hist = p_info["history"]
+            prices = [h["prezzo"] for h in hist]
+            latest_p = prices[-1]
+            min_p = min(prices)
+            max_p = max(prices)
+            avg_p = sum(prices) / len(prices)
+            tgt_p = p_info["target"]
+
+            m1, m2, m3, m4 = st.columns(4)
+            m1.metric("ATTUALE", f"{latest_p:.2f} €")
+            m2.metric("TARGET", f"{tgt_p:.2f} €", delta=f"{latest_p - tgt_p:+.2f} €")
+            m3.metric("MIN / MAX", f"{min_p:.2f} / {max_p:.2f} €")
+            m4.metric("MEDIA", f"{avg_p:.2f} €")
+
+            if p_info.get("url") and _is_safe_url(p_info["url"]):
+                st.markdown(f"**Sito:** `{p_info.get('site') or 'Web'}` · [Apri pagina prodotto]({p_info['url']})")
+            if p_info.get("keepa_url") and _is_safe_url(p_info["keepa_url"]):
+                st.markdown(f"**Keepa:** [Apri grafico Keepa]({p_info['keepa_url']})")
+            if p_info.get("note"):
+                st.caption(f"Nota: {p_info['note']}")
+
+            st.line_chart({row["data"]: row["prezzo"] for row in hist}, height=200)
+
+            act_c1, act_c2 = st.columns(2)
+            if act_c1.button("Ricontrolla ora dall'URL", use_container_width=True, key="btn_recheck_url"):
+                if p_info.get("url") and _is_safe_url(p_info["url"]):
+                    sp, sn = _try_scrape_price_from_url(p_info["url"])
+                    if sp is not None:
+                        p_info["history"].append({"data": _now_local().strftime("%d/%m %H:%M"), "prezzo": sp})
+                        p_info["note"] = sn
+                        st.success(f"Aggiornato a {sp:.2f} € ({sn}).")
+                        st.rerun()
+                    else:
+                        st.warning(f"Impossibile leggere il prezzo ora: {sn}")
+                else:
+                    st.info("Nessun URL salvato per questo prodotto.")
+            if act_c2.button("Rimuovi prodotto", use_container_width=True, key="btn_del_tracker_prod"):
+                del st.session_state.price_items[sel_p]
+                st.rerun()
+
+    with sub_tab_dr:
+        dr_topic = st.text_input("Argomento Deep Research", placeholder="Es. Stato batterie stato solido...")
+        if st.button("Avvia Deep Research", key="btn_run_dr") and has_any_provider_key and dr_topic.strip():
+            st.session_state.deep_research_result = run_deep_research(
+                get_client(clean_key) if clean_key else None, active_model_id, dr_topic.strip(), system_instruction
+            )
+        if isinstance(st.session_state.deep_research_result, dict) and st.session_state.deep_research_result.get("report"):
+            st.markdown(st.session_state.deep_research_result["report"])
+
+    with sub_tab_code:
+        py_code = st.text_area("Python Sandbox", value="import math\nchart_data = [round(math.sin(i/2)*10+12, 2) for i in range(10)]\nresult = f'Max: {max(chart_data)}'\nprint(result)", height=100)
+        if st.button("Esegui Python", key="btn_run_py"):
+            st.session_state.sandbox_output = run_python_sandbox(py_code)
+        if isinstance(st.session_state.sandbox_output, dict) and st.session_state.sandbox_output.get("ok"):
+            st.code(st.session_state.sandbox_output.get("stdout", ""))
+            if st.session_state.sandbox_output.get("chart_data"):
+                st.line_chart(st.session_state.sandbox_output["chart_data"], height=180)
+
+st.markdown('<div class="gemini-composer-box">', unsafe_allow_html=True)
+st.markdown("**Chiedi a Gemini**")
+
+b1, b2, b3, b4 = st.columns([2.2, 1.3, 0.8, 0.8])
+with b1:
+    bar_prompt = st.text_input(
+        "Messaggio per Gemini",
+        value=st.session_state.composer_draft_text,
+        placeholder="Scrivi qui e premi Invia...",
+        label_visibility="collapsed",
+        key="main_composer_bar_input",
+    )
+with b2:
+    bar_idx = model_keys.index(st.session_state.selected_model_label)
+    st.selectbox(
+        "Modello rapido",
+        model_keys,
+        index=bar_idx,
+        key="composer_model_select",
+        label_visibility="collapsed",
+        on_change=_sync_model_from_bar,
+    )
+with b3:
+    toggle_label = "Chiudi +" if st.session_state.composer_open else "+ File/Voce"
+    if st.button(toggle_label, use_container_width=True, key="btn_toggle_composer_panel"):
+        st.session_state.composer_open = not st.session_state.composer_open
+        st.rerun()
+with b4:
+    send_bar_clicked = st.button("Invia", type="primary", use_container_width=True, key="btn_send_bar_prompt")
+
+attached_files = []
+voice_clip = None
+
+if st.session_state.composer_open:
+    st.markdown('<div class="gemini-info-box">', unsafe_allow_html=True)
+    up_files = st.file_uploader(
+        "Allega file / foto / PDF / codice",
+        type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "csv", "json", "md", "py"],
+        accept_multiple_files=True,
+        key="composer_file_uploader",
+    )
+    if up_files:
+        attached_files.extend(up_files)
+
+    voice_clip = st.audio_input("Registra messaggio vocale", key=f"voice_input_{st.session_state.voice_counter}")
+    st.markdown("</div>", unsafe_allow_html=True)
+
+st.markdown("</div>", unsafe_allow_html=True)
+
+if send_bar_clicked:
+    clean_p = (bar_prompt or "").strip()
+    prep_atts = prepare_uploaded_attachments(attached_files)
+    if voice_clip is not None:
+        prep_atts.append({
+            "kind": "audio",
+            "name": f"voice_{st.session_state.voice_counter + 1}.wav",
+            "mime_type": voice_clip.type or "audio/wav",
+            "bytes": voice_clip.getvalue(),
+        })
+        st.session_state.voice_counter += 1
+
+    if not has_any_provider_key:
+        st.warning("Inserisci una API Key nella sidebar (in CONFIG).")
+    elif not clean_p and not prep_atts:
+        st.warning("Scrivi un messaggio o allega un file/audio.")
+    else:
+        st.session_state.composer_draft_text = ""
+        eff_p = clean_p or ("Ascolta l'audio allegato e rispondi." if any(a.get("kind") == "audio" for a in prep_atts) else "Analizza gli allegati.")
+        run_assistant_turn(
+            active_chat,
+            eff_p,
+            prep_atts,
+            clean_key,
+            active_model_id,
+            memory_turns,
+            system_instruction,
+            temperature,
+            language_choice,
+        )
