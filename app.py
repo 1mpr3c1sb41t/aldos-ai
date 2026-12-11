@@ -77,6 +77,168 @@ def render_live_clock(tz_name: str, label: str = "🕒 Ora", height: int = 34, c
     )
 
 
+def render_response_action_bar(reply_text: str, title: str = "Risposta Gemini", lang_hint: str = "it-IT") -> None:
+    """Barra in fondo con i tasti Copia, Condividi e Ascolta."""
+    safe_text_json = json.dumps(reply_text or "")
+    safe_title_json = json.dumps(title or "Risposta Gemini")
+    safe_lang_json = json.dumps(lang_hint or "it-IT")
+    components.html(
+        f"""
+        <div style="
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 2px;
+            font-family: 'Google Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+        ">
+            <button id="btn-copy-resp" type="button" onclick="copyReply()" style="
+                background-color: #282a2c;
+                color: #e3e3e3;
+                border: 1px solid #3c4043;
+                border-radius: 999px;
+                padding: 6px 14px;
+                font-size: 0.8rem;
+                font-weight: 500;
+                cursor: pointer;
+                transition: all 0.15s ease;
+            ">📋 Copia</button>
+
+            <button id="btn-share-resp" type="button" onclick="shareReply()" style="
+                background-color: #282a2c;
+                color: #e3e3e3;
+                border: 1px solid #3c4043;
+                border-radius: 999px;
+                padding: 6px 14px;
+                font-size: 0.8rem;
+                font-weight: 500;
+                cursor: pointer;
+                transition: all 0.15s ease;
+            ">🔗 Condividi</button>
+
+            <button id="btn-listen-resp" type="button" onclick="toggleListenReply()" style="
+                background-color: #282a2c;
+                color: #e3e3e3;
+                border: 1px solid #3c4043;
+                border-radius: 999px;
+                padding: 6px 14px;
+                font-size: 0.8rem;
+                font-weight: 500;
+                cursor: pointer;
+                transition: all 0.15s ease;
+            ">🔊 Ascolta</button>
+
+            <span id="resp-action-status" style="
+                font-size: 0.76rem;
+                color: #8ab4f8;
+                margin-left: 4px;
+            "></span>
+        </div>
+
+        <script>
+        const REPLY_TEXT = {safe_text_json};
+        const SHARE_TITLE = {safe_title_json};
+        const SPEECH_LANG = {safe_lang_json};
+        let isSpeaking = false;
+
+        function setActionStatus(msg) {{
+            const stEl = document.getElementById("resp-action-status");
+            if (stEl) stEl.textContent = msg;
+        }}
+
+        function fallbackCopy(text) {{
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            try {{
+                document.execCommand("copy");
+                setActionStatus("Copiato negli appunti");
+            }} catch (err) {{
+                setActionStatus("Impossibile copiare");
+            }}
+            document.body.removeChild(ta);
+        }}
+
+        function copyReply() {{
+            if (!REPLY_TEXT) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {{
+                navigator.clipboard.writeText(REPLY_TEXT).then(
+                    () => setActionStatus("Copiato negli appunti"),
+                    () => fallbackCopy(REPLY_TEXT)
+                );
+            }} else {{
+                fallbackCopy(REPLY_TEXT);
+            }}
+        }}
+
+        function shareReply() {{
+            if (!REPLY_TEXT) return;
+            if (navigator.share) {{
+                navigator.share({{
+                    title: SHARE_TITLE,
+                    text: REPLY_TEXT
+                }}).then(
+                    () => setActionStatus("Condiviso"),
+                    (err) => {{
+                        if (err && err.name !== "AbortError") {{
+                            copyReply();
+                            setActionStatus("Testo copiato per la condivisione");
+                        }}
+                    }}
+                );
+            }} else {{
+                copyReply();
+                setActionStatus("Testo copiato negli appunti per incollarlo dove vuoi");
+            }}
+        }}
+
+        function toggleListenReply() {{
+            const btn = document.getElementById("btn-listen-resp");
+            if (!("speechSynthesis" in window)) {{
+                setActionStatus("Sintesi vocale non supportata dal browser");
+                return;
+            }}
+            if (isSpeaking || window.speechSynthesis.speaking) {{
+                window.speechSynthesis.cancel();
+                isSpeaking = false;
+                if (btn) btn.textContent = "🔊 Ascolta";
+                setActionStatus("Lettura fermata");
+                return;
+            }}
+            window.speechSynthesis.cancel();
+            const cleanSpoken = REPLY_TEXT
+                .replace(/```[\\s\\S]*?```/g, " blocco di codice ")
+                .replace(/[*_`#>~]+/g, " ");
+            const utter = new SpeechSynthesisUtterance(cleanSpoken);
+            utter.lang = SPEECH_LANG || "it-IT";
+            utter.rate = 1.0;
+            utter.onstart = () => {{
+                isSpeaking = true;
+                if (btn) btn.textContent = "⏹ Stop";
+                setActionStatus("In ascolto...");
+            }};
+            utter.onend = () => {{
+                isSpeaking = false;
+                if (btn) btn.textContent = "🔊 Ascolta";
+                setActionStatus("");
+            }};
+            utter.onerror = () => {{
+                isSpeaking = false;
+                if (btn) btn.textContent = "🔊 Ascolta";
+                setActionStatus("Errore lettura vocale");
+            }};
+            window.speechSynthesis.speak(utter);
+        }}
+        </script>
+        """,
+        height=46,
+    )
+
+
 def thinking_dots_html(status_text: str = "Sto pensando...") -> str:
     safe_status = html.escape(status_text)
     return f"""
@@ -303,7 +465,6 @@ def _extract_domain(url: str) -> str:
 
 
 def _try_scrape_price_from_url(url: str) -> tuple[float | None, str]:
-    """Prova a leggere un prezzo da qualunque URL pubblico; restituisce (prezzo, nota)."""
     if not _is_safe_url(url):
         return None, "URL non valido"
     try:
@@ -1346,85 +1507,6 @@ PRESETS = {
     "Custom // Personalizzato": "",
 }
 
-DEFAULT_QUICK_ACTIONS = {
-    "Risposte brevi": "Give a short, direct, concise answer (3-4 lines max) to the last topic or message in the same language.",
-    "3 Bullets": "Summarize the last topic or attached file into 3 clear bullet points in the same language.",
-    "Simple": "Explain the last topic simply with a practical example in the same language.",
-    "Bug / Fix": "Inspect the last code or text, find issues/bugs, and improve it in the same language.",
-    "Translate": "Translate the last message or document accurately (detect source language automatically).",
-}
-
-COMPETENCE_QUICK_ACTIONS = {
-    "Risposte brevi": "Give a short, direct, concise answer (3-4 lines max) in the same language.",
-    "Digitali & IT": (
-        "Apply 'Competenze digitali e informatiche' to the last message/file/code: provide technical diagnosis, "
-        "clean implementation/fix, and practical verification steps."
-    ),
-    "Linguistiche & Com.": (
-        "Apply 'Competenze linguistiche e comunicative' to the last message/text/file: refine clarity, tone, "
-        "structure, and phrasing (or translate accurately if requested)."
-    ),
-    "Analitiche & Ricerca": (
-        "Apply 'Competenze analitiche, scientifiche e di ricerca' to the last topic/file: break down variables, "
-        "logic/evidence, key formulas or method, assumptions, and limitations."
-    ),
-    "Org. & Progettuali": (
-        "Apply 'Competenze organizzative e progettuali' to the last topic/goal: organize priorities, phases, "
-        "actionable steps, key risks, and next milestone."
-    ),
-}
-
-QUICK_ACTIONS_BY_PRESET = {
-    "Netrunner // General": DEFAULT_QUICK_ACTIONS,
-    "Competenze digitali e informatiche": COMPETENCE_QUICK_ACTIONS,
-    "Competenze linguistiche e comunicative": COMPETENCE_QUICK_ACTIONS,
-    "Competenze analitiche, scientifiche e di ricerca": COMPETENCE_QUICK_ACTIONS,
-    "Competenze organizzative e progettuali": COMPETENCE_QUICK_ACTIONS,
-    "STEM-Tutor // Math & Physics": {
-        "Risposte brevi": "Give a short, direct answer with the key formula and result in the same language.",
-        "Steps & Formula": "Solve or explain the last problem/topic showing LaTeX formulas, intermediate steps, and verified final result.",
-        "Similar Problem": "Create a similar problem of equal difficulty with a step-by-step solution at the end.",
-        "Study Map": "Create a clean summary map of key concepts and formulas from the last topic or file.",
-        "Check Errors": "Check the last work, text, or photo for math, conceptual, or unit errors and show the fix.",
-    },
-    "Study-Coach // All Subjects": {
-        "Risposte brevi": "Give a short, direct summary in 3-4 lines in the same language.",
-        "Key Summary": "Write a clear, structured summary of the key points from the last topic or file.",
-        "Quiz Questions": "Ask 4 review/exam questions on the last topic, then provide the key answer points.",
-        "Study Map": "Create a structured outline of key concepts, dates/names/formulas, and connections.",
-        "Simple": "Explain the last topic in plain terms with a concrete example.",
-    },
-    "Match-Analyst // Football & Odds": {
-        "Risposte brevi": "Give a short, direct take in 3-4 lines in the same language.",
-        "Match Read": "Analyze the last match or scenario highlighting form, tempo, and key factors.",
-        "Goal Markets": "Evaluate goal markets (Over/Under, BTTS) and key variables realistically.",
-        "Key Factors": "List the 4 main factors that could decide the match.",
-        "Flash Take": "Give a quick, direct summary in a few lines.",
-    },
-    "Prompt-Forge // Prompt Builder": {
-        "Risposte brevi": "Give a short, ready-to-use prompt in the same language.",
-        "Pro Prompt": "Turn the last request into a clear, structured, high-impact prompt.",
-        "Short Version": "Create a compact, direct version of the prompt.",
-        "Add Constraints": "Enrich the prompt with constraints, quality criteria, and edge cases.",
-        "JSON Format": "Rewrite the prompt requesting a structured JSON output.",
-    },
-    "Code-Hacker // Programming": {
-        "Risposte brevi": "Give a short, direct fix or explanation in the same language.",
-        "Find Bugs": "Find bugs, logic errors, or edge cases in the last code and show the fix.",
-        "Optimize": "Optimize the last code for readability, cleanliness, and performance.",
-        "Add Comments": "Return the last code with clear, concise comments.",
-        "Usage / Tests": "Show a practical usage example or test cases for the last code.",
-    },
-    "Optic-Scanner // Photos & PDFs": {
-        "Risposte brevi": "Give a short, direct summary of the attachment in 3-4 lines.",
-        "Extract Data": "Extract and organize key data, text, or numbers cleanly from the last attachment.",
-        "Summary": "Summarize the last document or image clearly and concisely.",
-        "Red Flags": "Point out ambiguities, illegible parts, or critical details in the attachment.",
-        "Explain File": "Explain simply and clearly what the last attachment shows.",
-    },
-    "Custom // Personalizzato": DEFAULT_QUICK_ACTIONS,
-}
-
 IMAGE_MIMES = {"image/png", "image/jpeg", "image/webp"}
 TEXT_EXTS = (".txt", ".csv", ".json", ".md", ".py", ".log", ".xml", ".html")
 
@@ -1520,9 +1602,6 @@ if "generated_songs" not in st.session_state:
 if "sandbox_output" not in st.session_state:
     st.session_state.sandbox_output = None
 
-if "canvas_code" not in st.session_state:
-    st.session_state.canvas_code = "<h1>Anteprima Live</h1>\n<p>Modifica il codice HTML/JS o incolla una bozza qui.</p>"
-
 if "voice_counter" not in st.session_state:
     st.session_state.voice_counter = 0
 
@@ -1561,18 +1640,6 @@ if "dual_layer_mode" not in st.session_state:
 
 if "raw_truth_mode" not in st.session_state:
     st.session_state.raw_truth_mode = False
-
-if "session_dossier" not in st.session_state:
-    st.session_state.session_dossier = ""
-
-if "what_if_output" not in st.session_state:
-    st.session_state.what_if_output = ""
-
-if "raw_truth_output" not in st.session_state:
-    st.session_state.raw_truth_output = ""
-
-if "skill_map_output" not in st.session_state:
-    st.session_state.skill_map_output = ""
 
 if "selected_model_label" not in st.session_state:
     st.session_state.selected_model_label = "Auto"
@@ -2248,10 +2315,6 @@ def export_backup_json() -> str:
             "raw_truth_mode": st.session_state.raw_truth_mode,
             "devils_advocate_mode": st.session_state.devils_advocate_mode,
             "dual_layer_mode": st.session_state.dual_layer_mode,
-            "session_dossier": st.session_state.session_dossier,
-            "what_if_output": st.session_state.what_if_output,
-            "raw_truth_output": st.session_state.raw_truth_output,
-            "skill_map_output": st.session_state.skill_map_output,
         },
     }
     return json.dumps(payload, ensure_ascii=False, indent=2)
@@ -2619,6 +2682,22 @@ last_assistant_msg = next(
     "",
 )
 if last_assistant_msg:
+    speech_locale_map = {
+        "English": "en-US",
+        "Italian": "it-IT",
+        "Spanish": "es-ES",
+        "French": "fr-FR",
+        "German": "de-DE",
+        "Portuguese": "pt-PT",
+        "Japanese": "ja-JP",
+        "Korean": "ko-KR",
+        "Arabic": "ar-SA",
+        "Russian": "ru-RU",
+        "Chinese": "zh-CN",
+    }
+    speech_lang = speech_locale_map.get(language_choice, "it-IT")
+    render_response_action_bar(last_assistant_msg, title=active_chat["title"], lang_hint=speech_lang)
+
     with st.expander("Esporta ultima risposta (.DOCX / .PDF / .MD / .TXT)"):
         exp_fmt = st.selectbox("Formato", ["DOCX", "PDF", "MD", "HTML", "TXT"], index=0, key="chat_export_fmt")
         f_bytes, f_name, f_mime = build_downloadable_artifact(active_chat["title"], last_assistant_msg, exp_fmt)
