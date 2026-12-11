@@ -73,11 +73,25 @@ def render_live_clock(tz_name: str, label: str = "🕒 Ora", height: int = 34, c
     )
 
 
+def thinking_dots_html(status_text: str = "Sto pensando...") -> str:
+    safe_status = html.escape(status_text)
+    return f"""
+    <div class="gem-thinking-pill">
+        <span class="gem-thinking-label">{safe_status}</span>
+        <span class="gem-white-dots" aria-hidden="true">
+            <span></span><span></span><span></span>
+        </span>
+    </div>
+    """
+
+
 BASE_DIR = Path(__file__).resolve().parent
 
 FAMOUS_APP_LINKS = [
     ("Gemini Web", "https://gemini.google.com"),
     ("ChatGPT", "https://chatgpt.com"),
+    ("Suno AI (Canzoni)", "https://suno.com"),
+    ("ElevenLabs Music", "https://elevenlabs.io"),
     ("Perplexity", "https://www.perplexity.ai"),
     ("Grok", "https://grok.com"),
     ("WhatsApp Web", "https://web.whatsapp.com"),
@@ -89,6 +103,45 @@ FAMOUS_APP_LINKS = [
     ("Hugging Face", "https://huggingface.co"),
     ("GitHub", "https://github.com"),
     ("YouTube", "https://www.youtube.com"),
+]
+
+AI_MUSIC_PLATFORMS = [
+    {
+        "name": "Suno (v6)",
+        "url": "https://suno.com",
+        "badge": "Top Canzoni Complete & Voce",
+        "desc": "Genera brani completi con voce, testi, struttura e editing per sezioni; ottimo per pop, rap, rock, elettronica e colonne sonore.",
+    },
+    {
+        "name": "ElevenLabs Music (v2.5 / ElevenMusic)",
+        "url": "https://elevenlabs.io",
+        "badge": "Qualità Audio & Controllo",
+        "desc": "Ideale per tracce curate, vocali espressivi e brani strutturati fino a diversi minuti con controllo su stile e arrangiamento.",
+    },
+    {
+        "name": "MiniMax Music 3.0",
+        "url": "https://www.minimax.io",
+        "badge": "Brani Lunghi & Open Weights",
+        "desc": "Modello musicale moderno capace di generare brani completi con coerenza melodica e vocale.",
+    },
+    {
+        "name": "Mureka (V9.5)",
+        "url": "https://www.mureka.ai",
+        "badge": "Lyrics-First Songwriting",
+        "desc": "Molto forte quando parti da testi già scritti con controllo su strofe, ritornello, stile vocale e mood.",
+    },
+    {
+        "name": "Stable Audio",
+        "url": "https://stableaudio.com",
+        "badge": "Basi Strumentali & Beat",
+        "desc": "Ottimo per basi strumentali, loop, ambient, elettronica e sottofondi per video, reel o giochi.",
+    },
+    {
+        "name": "Udio",
+        "url": "https://www.udio.com",
+        "badge": "Arrangiamenti & Remix",
+        "desc": "Forte su dettagli sonori, estensione tracce e sperimentazione di stili e arrangiamenti.",
+    },
 ]
 
 COUNTRY_TIMEZONES = {
@@ -134,21 +187,21 @@ LANGUAGE_WIKI_CODES = {
 }
 
 IMAGE_MODELS = {
-    "Nano Banana 3 (Default / Fast)": "gemini-2.5-flash-image",
+    "Nano Banana 3 (Default / Fast)": "gemini-nano-banana-3",
+    "Gemini 2.5 Flash Image": "gemini-2.5-flash-image",
     "Nano Banana 2.1": "gemini-nano-banana-2.1",
     "Nano Banana 2": "gemini-3.1-flash-image",
     "Nano Banana 2 Lite": "gemini-3.1-flash-lite-image",
     "Nano Banana Pro": "gemini-3-pro-image",
-    "Imagen 4": "gemini-3-pro-image-preview",
-    "Gemini Image (Default / Fast)": "gemini-2.5-flash-image",
-    "Gemini Image (High Quality)": "gemini-3-pro-image-preview",
+    "Imagen 4 Preview": "gemini-3-pro-image-preview",
     "Custom Image Model Slug": "image:custom",
 }
 
 IMAGE_MODEL_FALLBACK_ORDER = [
+    "gemini-nano-banana-3",
+    "gemini-2.5-flash-image",
     "gemini-nano-banana-2.1",
     "gemini-3.1-flash-image",
-    "gemini-2.5-flash-image",
     "gemini-3.1-flash-lite-image",
     "gemini-3-pro-image",
     "gemini-3-pro-image-preview",
@@ -157,16 +210,15 @@ IMAGE_MODEL_FALLBACK_ORDER = [
 FREE_MODEL_FALLBACK_ORDER = [
     "gemini-4-hydrogen",
     "gemini-3.8-flash",
-    "gemini-3.5-flash-lite",
     "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
+    "gemini-3.5-flash-lite",
     "gemini-4-neon",
     "gemini-4-carbon",
     "gemini-2.5-pro",
 ]
 
 AI_MODELS = {
-    # Gemini API & Famiglie Gemini (4 Carbon / 4 Neon / 4 Hydrogen / 3.8 / 3.5 / 3.1 / 2.5)
     "Auto // Gemini Free Router": "gemini-4-hydrogen",
     "Gemini // 4 Carbon": "gemini-4-carbon",
     "Gemini // 4 Carbon Thinking": "gemini-4-carbon",
@@ -185,7 +237,6 @@ AI_MODELS = {
     "Gemini // 2.5 Flash-Lite": "gemini-2.5-flash-lite",
     "Gemini // 2.5 Pro": "gemini-2.5-pro",
     "Gemini // Custom Model Slug": "gemini:custom",
-    # OpenRouter Free (:free / openrouter/free)
     "OpenRouter Free // Auto Router (openrouter/free)": "openrouter:openrouter/free",
     "OpenRouter Free // Baidu ERNIE 5.5 Flash Preview": "openrouter:baidu/ernie-5.5-flash-preview:free",
     "OpenRouter Free // InclusionAI Ling 3.2 Flash": "openrouter:inclusionai/ling-3.2-flash:free",
@@ -193,20 +244,11 @@ AI_MODELS = {
     "OpenRouter Free // NVIDIA Nemotron 3.5 Super VL": "openrouter:nvidia/nemotron-3.5-super-vl:free",
     "OpenRouter Free // NVIDIA Nemotron 3.5 Lightning": "openrouter:nvidia/nemotron-3.5-lightning:free",
     "OpenRouter Free // NVIDIA Nemotron 3 Nano Omni": "openrouter:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
-    "OpenRouter Free // NVIDIA Nemotron 3.5 Rerank 8B": "openrouter:nvidia/nemotron-3.5-rerank-8b:free",
-    "OpenRouter Free // NVIDIA Nemotron 3.5 Embed 8B": "openrouter:nvidia/nemotron-3.5-embed-8b:free",
-    "OpenRouter Free // NVIDIA Nemotron 3.5 Embed 1B": "openrouter:nvidia/nemotron-3.5-embed-1b:free",
     "OpenRouter Free // Google Gemma 4 31B": "openrouter:google/gemma-4-31b-it:free",
     "OpenRouter Free // Google Gemma 4 26B A4B": "openrouter:google/gemma-4-26b-a4b-it:free",
     "OpenRouter Free // Meta Muse Ember 1.1": "openrouter:meta/muse-ember-1.1:free",
     "OpenRouter Free // Liquid LFM3-1.7B": "openrouter:liquid/lfm-3-1.7b:free",
-    "OpenRouter Free // Particle-1": "openrouter:particle-ai/particle-1:free",
-    "OpenRouter Free // Perplexity Decider V1.3": "openrouter:perplexity/decider-v1.3:free",
-    "OpenRouter Free // Perplexity Decider Flash V1.3": "openrouter:perplexity/decider-flash-v1.3:free",
-    "OpenRouter Free // Recursive Flint 1.1": "openrouter:recursive/flint-v1.1:free",
-    "OpenRouter Free // ScaleDown Toolcall": "openrouter:scaledown/toolcall:free",
     "OpenRouter Free // Custom Slug (:free)": "openrouter:custom",
-    # Groq (console.groq.com)
     "Groq // Llama 3.1 8B Instant": "groq:llama-3.1-8b-instant",
     "Groq // Llama 3.3 70B Versatile": "groq:llama-3.3-70b-versatile",
     "Groq // Llama 4 Scout 17B": "groq:meta-llama/llama-4-scout-17b-16e-instruct",
@@ -218,12 +260,10 @@ AI_MODELS = {
     "Groq // GPT-OSS 120B": "groq:openai/gpt-oss-120b",
     "Groq // GPT-OSS 20B": "groq:openai/gpt-oss-20b",
     "Groq // Custom Slug": "groq:custom",
-    # Altri Provider OpenAI-Compatible (Hugging Face / Together / Mistral / DeepSeek)
     "Hugging Face // Custom Inference Slug": "openai_compat:hf",
     "Together // Custom Open-Source Slug": "openai_compat:together",
     "Mistral // Custom Slug": "openai_compat:mistral",
     "DeepSeek // Custom Slug": "openai_compat:deepseek",
-    # Local Free (Ollama / LM Studio)
     "Local Free // Ollama / LM Studio": "local:default",
 }
 
@@ -351,7 +391,7 @@ def _resolve_wiki_lang(language_choice: str, sample_text: str = "") -> str:
     return "it"
 
 
-def _http_get_text(url: str, timeout: int = 4) -> str:
+def _http_get_text(url: str, timeout: int = 3) -> str:
     if not _is_safe_url(url):
         raise ValueError("URL non valido o non sicuro.")
     req = urllib.request.Request(url, headers=DEFAULT_HEADERS)
@@ -361,7 +401,7 @@ def _http_get_text(url: str, timeout: int = 4) -> str:
         return raw.decode(encoding, errors="replace")
 
 
-def _http_get_json(url: str, extra_headers: dict | None = None, timeout: int = 4) -> dict:
+def _http_get_json(url: str, extra_headers: dict | None = None, timeout: int = 3) -> dict:
     if not _is_safe_url(url):
         raise ValueError("URL non valido o non sicuro.")
     hdrs = {**DEFAULT_HEADERS, "Accept": "application/json"}
@@ -372,7 +412,7 @@ def _http_get_json(url: str, extra_headers: dict | None = None, timeout: int = 4
         return json.loads(resp.read().decode("utf-8", errors="replace"))
 
 
-def _http_post_json(url: str, payload: dict, extra_headers: dict | None = None, timeout: int = 6) -> dict:
+def _http_post_json(url: str, payload: dict, extra_headers: dict | None = None, timeout: int = 4) -> dict:
     if not _is_safe_url(url):
         raise ValueError("URL non valido o non sicuro.")
     hdrs = {
@@ -410,7 +450,7 @@ def _search_external_api(query: str, lang: str = "it") -> list[dict]:
     try:
         if provider == "Tavily" or api_key.startswith("tvly-"):
             data = _http_post_json(
-                "https://api.tavily.com/search",
+                "[https://api.tavily.com/search](https://api.tavily.com/search)",
                 {
                     "api_key": api_key,
                     "query": query,
@@ -418,7 +458,7 @@ def _search_external_api(query: str, lang: str = "it") -> list[dict]:
                     "max_results": 4,
                     "include_answer": True,
                 },
-                timeout=5,
+                timeout=4,
             )
             if data.get("answer"):
                 hits.append({
@@ -435,9 +475,9 @@ def _search_external_api(query: str, lang: str = "it") -> list[dict]:
         elif provider == "Brave Search":
             q = urllib.parse.quote(query)
             data = _http_get_json(
-                f"https://api.search.brave.com/res/v1/web/search?q={q}&count=4",
+                f"[https://api.search.brave.com/res/v1/web/search?q=](https://api.search.brave.com/res/v1/web/search?q=){q}&count=4",
                 extra_headers={"X-Subscription-Token": api_key},
-                timeout=4,
+                timeout=3,
             )
             for item in ((data.get("web") or {}).get("results") or [])[:4]:
                 hits.append({
@@ -447,10 +487,10 @@ def _search_external_api(query: str, lang: str = "it") -> list[dict]:
                 })
         elif provider == "Serper (Google)":
             data = _http_post_json(
-                "https://google.serper.dev/search",
+                "[https://google.serper.dev/search](https://google.serper.dev/search)",
                 {"q": query, "gl": "it" if lang == "it" else "us", "hl": lang, "num": 4},
                 extra_headers={"X-API-KEY": api_key},
-                timeout=5,
+                timeout=4,
             )
             for item in (data.get("organic") or [])[:4]:
                 hits.append({
@@ -467,8 +507,8 @@ def _search_ddg_html(query: str, max_results: int = 4) -> list[dict]:
     results: list[dict] = []
     try:
         q = urllib.parse.quote(query)
-        url = f"https://html.duckduckgo.com/html/?q={q}"
-        page = _http_get_text(url, timeout=4)
+        url = f"[https://html.duckduckgo.com/html/?q=](https://html.duckduckgo.com/html/?q=){q}"
+        page = _http_get_text(url, timeout=3)
         blocks = re.findall(
             r'<div[^>]*class="[^"]*result__body[^"]*"[^>]*>(.*?)</div>\s*</div>',
             page,
@@ -517,21 +557,21 @@ def search_wikipedia(query: str, lang: str = "it") -> dict:
     summary_url = f"https://{safe_lang}.wikipedia.org/api/rest_v1/page/summary/{encoded_title}"
 
     try:
-        data = _http_get_json(summary_url, timeout=4)
+        data = _http_get_json(summary_url, timeout=3)
         if data.get("type") == "disambiguation" or not data.get("extract"):
             search_q = urllib.parse.quote(clean_q)
             search_url = (
                 f"https://{safe_lang}.wikipedia.org/w/api.php"
                 f"?action=query&list=search&srsearch={search_q}&format=json&srlimit=1"
             )
-            s_data = _http_get_json(search_url, timeout=4)
+            s_data = _http_get_json(search_url, timeout=3)
             hits = s_data.get("query", {}).get("search", [])
             if hits:
                 best_title = hits[0].get("title", clean_q)
                 best_encoded = urllib.parse.quote(best_title.replace(" ", "_"), safe="")
                 data = _http_get_json(
                     f"https://{safe_lang}.wikipedia.org/api/rest_v1/page/summary/{best_encoded}",
-                    timeout=4,
+                    timeout=3,
                 )
 
         extract = (data.get("extract") or "").strip()
@@ -572,8 +612,8 @@ def _cached_public_web_bundle(clean_q: str, ddg_query: str, lang: str) -> tuple[
             hl = "it" if lang == "it" else "en-US"
             gl = "IT" if lang == "it" else "US"
             ceid = "IT:it" if lang == "it" else "US:en"
-            rss_url = f"https://news.google.com/rss/search?q={rss_q}&hl={hl}&gl={gl}&ceid={ceid}"
-            xml_text = _http_get_text(rss_url, timeout=4)
+            rss_url = f"[https://news.google.com/rss/search?q=](https://news.google.com/rss/search?q=){rss_q}&hl={hl}&gl={gl}&ceid={ceid}"
+            xml_text = _http_get_text(rss_url, timeout=3)
             items = re.findall(r"<item>(.*?)</item>", xml_text, re.DOTALL)[:3]
             out = []
             for itm in items:
@@ -601,7 +641,7 @@ def _cached_public_web_bundle(clean_q: str, ddg_query: str, lang: str) -> tuple[
         f_wiki = pool.submit(_task_wiki)
         for fut in as_completed([f_ddg, f_news, f_wiki]):
             try:
-                res = fut.result(timeout=4.5)
+                res = fut.result(timeout=3.5)
                 if fut is f_ddg:
                     ddg_hits = res or []
                 elif fut is f_news:
@@ -691,7 +731,7 @@ header_icon_html = (
 
 GEMINI_CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+@import url('[https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap](https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap)');
 
 :root {
     --gem-bg: #131314;
@@ -723,6 +763,60 @@ html, body, .stApp {
     padding-bottom: 2.2rem;
     padding-left: 1.5rem;
     padding-right: 1.5rem;
+}
+
+/* Animazione 3 pallini bianchi (Sto pensando / Ricerca web) */
+.gem-thinking-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background-color: #24272c;
+    border: 1px solid rgba(138, 180, 248, 0.55);
+    border-radius: 999px;
+    padding: 0.34rem 0.85rem;
+    margin: 0.25rem 0 0.55rem 0;
+}
+
+.gem-thinking-label {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: #ffffff;
+    letter-spacing: 0.15px;
+}
+
+.gem-white-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.gem-white-dots span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: #ffffff;
+    display: inline-block;
+    animation: gemDotPulse 1.15s infinite ease-in-out;
+}
+
+.gem-white-dots span:nth-child(2) {
+    animation-delay: 0.18s;
+}
+
+.gem-white-dots span:nth-child(3) {
+    animation-delay: 0.36s;
+}
+
+@keyframes gemDotPulse {
+    0%, 80%, 100% {
+        transform: translateY(0) scale(0.75);
+        opacity: 0.35;
+    }
+    40% {
+        transform: translateY(-2.5px) scale(1.1);
+        opacity: 1;
+    }
 }
 
 section[data-testid="stSidebar"] {
@@ -1252,7 +1346,7 @@ if "gemini_custom_model" not in st.session_state:
     st.session_state.gemini_custom_model = "gemini-4-hydrogen"
 
 if "image_custom_model" not in st.session_state:
-    st.session_state.image_custom_model = "gemini-nano-banana-2.1"
+    st.session_state.image_custom_model = "gemini-nano-banana-3"
 
 if "openrouter_api_key" not in st.session_state:
     st.session_state.openrouter_api_key = ""
@@ -1270,7 +1364,7 @@ if "extra_compat_api_key" not in st.session_state:
     st.session_state.extra_compat_api_key = ""
 
 if "extra_compat_base_url" not in st.session_state:
-    st.session_state.extra_compat_base_url = "https://router.huggingface.co/v1"
+    st.session_state.extra_compat_base_url = "[https://router.huggingface.co/v1](https://router.huggingface.co/v1)"
 
 if "extra_compat_model" not in st.session_state:
     st.session_state.extra_compat_model = ""
@@ -1307,6 +1401,15 @@ if "infinite_loop_guard" not in st.session_state:
 
 if "generated_images" not in st.session_state:
     st.session_state.generated_images = []
+
+if "generated_songs" not in st.session_state:
+    st.session_state.generated_songs = []
+
+if "music_api_endpoint" not in st.session_state:
+    st.session_state.music_api_endpoint = ""
+
+if "music_api_key" not in st.session_state:
+    st.session_state.music_api_key = ""
 
 if "voice_counter" not in st.session_state:
     st.session_state.voice_counter = 0
@@ -1385,7 +1488,7 @@ def _resolve_gemini_model_id(model_id: str) -> str:
 def _resolve_image_model_id(model_id: str) -> str:
     if model_id == "image:custom":
         custom_slug = (st.session_state.get("image_custom_model") or "").strip()
-        return custom_slug or "gemini-nano-banana-2.1"
+        return custom_slug or "gemini-nano-banana-3"
     return model_id
 
 
@@ -1420,7 +1523,7 @@ def extract_asin(text: str) -> str:
 
 
 def build_keepa_url(asin: str, domain_id: int = 8) -> str:
-    return f"https://keepa.com/#!product/{domain_id}-{asin}" if asin else ""
+    return f"[https://keepa.com/#!product/](https://keepa.com/#!product/){domain_id}-{asin}" if asin else ""
 
 
 @st.cache_resource
@@ -1548,7 +1651,7 @@ def _openai_compat_complete(
     system_instruction: str,
     temperature: float,
     extra_headers: dict | None = None,
-    timeout: int = 25,
+    timeout: int = 20,
 ) -> str:
     clean_base = (base_url or "").strip().rstrip("/")
     if not _is_safe_url(clean_base):
@@ -1608,7 +1711,7 @@ def _external_provider_stream(
             else raw_slug.strip()
         )
         text = _openai_compat_complete(
-            base_url="https://openrouter.ai/api/v1",
+            base_url="[https://openrouter.ai/api/v1](https://openrouter.ai/api/v1)",
             api_key=or_key,
             model_slug=slug,
             messages=messages,
@@ -1631,7 +1734,7 @@ def _external_provider_stream(
             else raw_slug.strip()
         )
         text = _openai_compat_complete(
-            base_url="https://api.groq.com/openai/v1",
+            base_url="[https://api.groq.com/openai/v1](https://api.groq.com/openai/v1)",
             api_key=groq_key,
             model_slug=slug,
             messages=messages,
@@ -1645,10 +1748,10 @@ def _external_provider_stream(
     if model_id.startswith("openai_compat:"):
         provider_tag = model_id.split(":", 1)[1]
         default_urls = {
-            "hf": "https://router.huggingface.co/v1",
-            "together": "https://api.together.xyz/v1",
-            "mistral": "https://api.mistral.ai/v1",
-            "deepseek": "https://api.deepseek.com/v1",
+            "hf": "[https://router.huggingface.co/v1](https://router.huggingface.co/v1)",
+            "together": "[https://api.together.xyz/v1](https://api.together.xyz/v1)",
+            "mistral": "[https://api.mistral.ai/v1](https://api.mistral.ai/v1)",
+            "deepseek": "[https://api.deepseek.com/v1](https://api.deepseek.com/v1)",
         }
         compat_key = (st.session_state.get("extra_compat_api_key") or "").strip()
         compat_url = (st.session_state.get("extra_compat_base_url") or default_urls.get(provider_tag, "")).strip()
@@ -1681,7 +1784,7 @@ def _external_provider_stream(
             messages=messages,
             system_instruction=system_instruction,
             temperature=temperature,
-            timeout=35,
+            timeout=30,
         )
         if text:
             yield text
@@ -1713,37 +1816,34 @@ def generate_stream(
     models_to_try = _candidate_models(model_id)
     last_err: Exception | None = None
 
-    for attempt_round in range(2):
-        for candidate_model in models_to_try:
-            try:
-                if candidate_model.startswith(("openrouter:", "groq:", "openai_compat:", "local:")):
-                    yield from _external_provider_stream(candidate_model, msgs_fallback, system_instruction, temperature)
-                    return
-                if client is None:
-                    continue
-                response_stream = client.models.generate_content_stream(
-                    model=_resolve_gemini_model_id(candidate_model),
-                    contents=contents,
-                    config=types.GenerateContentConfig(
-                        system_instruction=system_instruction,
-                        temperature=temperature,
-                        tools=tools,
-                    ),
-                )
-                emitted_any = False
-                for chunk in response_stream:
-                    if chunk.text:
-                        emitted_any = True
-                        yield chunk.text
-                if emitted_any:
-                    return
-            except Exception as err:
-                last_err = err
-                if _is_retryable_error(err):
-                    continue
-                raise
-        if attempt_round == 0 and st.session_state.get("infinite_loop_guard", True):
-            time.sleep(0.35)
+    for candidate_model in models_to_try:
+        try:
+            if candidate_model.startswith(("openrouter:", "groq:", "openai_compat:", "local:")):
+                yield from _external_provider_stream(candidate_model, msgs_fallback, system_instruction, temperature)
+                return
+            if client is None:
+                continue
+            response_stream = client.models.generate_content_stream(
+                model=_resolve_gemini_model_id(candidate_model),
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    temperature=temperature,
+                    tools=tools,
+                ),
+            )
+            emitted_any = False
+            for chunk in response_stream:
+                if chunk.text:
+                    emitted_any = True
+                    yield chunk.text
+            if emitted_any:
+                return
+        except Exception as err:
+            last_err = err
+            if _is_retryable_error(err):
+                continue
+            raise
 
     if last_err is not None:
         raise last_err
@@ -1775,35 +1875,32 @@ def _call_text_with_fallback(
         system_instruction=system_instruction,
         temperature=temperature,
     )
-    for attempt_round in range(2):
-        for candidate_model in models_to_try:
-            try:
-                if candidate_model.startswith(("openrouter:", "groq:", "openai_compat:", "local:")):
-                    return "".join(
-                        _external_provider_stream(
-                            model_id=candidate_model,
-                            messages=[{"role": "user", "content": prompt_str}],
-                            system_instruction=system_instruction or "",
-                            temperature=temperature,
-                        )
-                    ).strip()
-                if client is None:
-                    continue
-                resp = client.models.generate_content(
-                    model=_resolve_gemini_model_id(candidate_model),
-                    contents=contents,
-                    config=cfg,
-                )
-                txt = (resp.text or "").strip()
-                if txt:
-                    return txt
-            except Exception as err:
-                last_err = err
-                if _is_retryable_error(err):
-                    continue
-                raise
-        if attempt_round == 0 and st.session_state.get("infinite_loop_guard", True):
-            time.sleep(0.35)
+    for candidate_model in models_to_try:
+        try:
+            if candidate_model.startswith(("openrouter:", "groq:", "openai_compat:", "local:")):
+                return "".join(
+                    _external_provider_stream(
+                        model_id=candidate_model,
+                        messages=[{"role": "user", "content": prompt_str}],
+                        system_instruction=system_instruction or "",
+                        temperature=temperature,
+                    )
+                ).strip()
+            if client is None:
+                continue
+            resp = client.models.generate_content(
+                model=_resolve_gemini_model_id(candidate_model),
+                contents=contents,
+                config=cfg,
+            )
+            txt = (resp.text or "").strip()
+            if txt:
+                return txt
+        except Exception as err:
+            last_err = err
+            if _is_retryable_error(err):
+                continue
+            raise
     if last_err is not None:
         raise last_err
     return ""
@@ -1841,13 +1938,54 @@ def run_live_web_query(
     }
 
 
+def _extract_images_from_response(response, prompt: str, aspect_ratio: str) -> tuple[list[dict], list[str]]:
+    images: list[dict] = []
+    notes: list[str] = []
+
+    gen_imgs = getattr(response, "generated_images", None)
+    if gen_imgs:
+        for idx, g_img in enumerate(gen_imgs):
+            img_obj = getattr(g_img, "image", None)
+            raw_bytes = getattr(img_obj, "image_bytes", None) or getattr(g_img, "image_bytes", None)
+            if raw_bytes:
+                mime = getattr(img_obj, "mime_type", None) or "image/png"
+                ext = "jpg" if "jpeg" in mime else ("webp" if "webp" in mime else "png")
+                images.append({
+                    "bytes": raw_bytes,
+                    "mime_type": mime,
+                    "name": f"gemini_img_{_now_local().strftime('%Y%m%d_%H%M%S')}_{idx + 1}.{ext}",
+                })
+
+    candidates = getattr(response, "candidates", None) or []
+    for cand in candidates:
+        content = getattr(cand, "content", None)
+        parts = getattr(content, "parts", None) or []
+        for idx, part in enumerate(parts):
+            inline = getattr(part, "inline_data", None)
+            if inline and getattr(inline, "data", None):
+                raw_data = inline.data
+                if isinstance(raw_data, str):
+                    raw_data = base64.b64decode(raw_data)
+                mime = getattr(inline, "mime_type", None) or "image/png"
+                ext = "jpg" if "jpeg" in mime else ("webp" if "webp" in mime else "png")
+                images.append({
+                    "bytes": raw_data,
+                    "mime_type": mime,
+                    "name": f"gemini_img_{_now_local().strftime('%Y%m%d_%H%M%S')}_{idx + 1}.{ext}",
+                })
+            elif getattr(part, "text", None):
+                notes.append(part.text.strip())
+
+    return images, notes
+
+
 def generate_ai_image(
     client: genai.Client,
     image_model_id: str,
     prompt: str,
     aspect_ratio: str = "1:1",
 ) -> tuple[list[dict], str]:
-    full_prompt = f"{prompt.strip()}\n\nAspect ratio: {aspect_ratio}."
+    full_prompt = f"Generate a high quality image: {prompt.strip()}. Aspect ratio: {aspect_ratio}."
     primary_slug = _resolve_image_model_id(image_model_id)
     candidates_slugs = (
         [primary_slug] + [m for m in IMAGE_MODEL_FALLBACK_ORDER if m != primary_slug]
@@ -1867,31 +2005,29 @@ def generate_ai_image(
                     temperature=0.7,
                 ),
             )
-            images: list[dict] = []
-            notes: list[str] = []
-            candidates = getattr(response, "candidates", None) or []
-            for cand in candidates:
-                content = getattr(cand, "content", None)
-                parts = getattr(content, "parts", None) or []
-                for idx, part in enumerate(parts):
-                    inline = getattr(part, "inline_data", None)
-                    if inline and getattr(inline, "data", None):
-                        mime = getattr(inline, "mime_type", None) or "image/png"
-                        ext = "jpg" if "jpeg" in mime else ("webp" if "webp" in mime else "png")
-                        images.append(
-                            {
-                                "bytes": inline.data,
-                                "mime_type": mime,
-                                "name": f"gemini_img_{_now_local().strftime('%Y%m%d_%H%M%S')}_{idx + 1}.{ext}",
-                            }
-                        )
-                    elif getattr(part, "text", None):
-                        notes.append(part.text)
+            images, notes = _extract_images_from_response(response, prompt, aspect_ratio)
             if images:
                 return images, "\n".join(notes).strip()
-            last_notes = "\n".join(notes).strip()
+            if notes:
+                last_notes = "\n".join(notes).strip()
         except Exception as err:
             last_err = err
+            err_upper = str(err).upper()
+            if "IMAGE" in err_upper and "MODALIT" in err_upper:
+                try:
+                    response_img_only = client.models.generate_content(
+                        model=slug,
+                        contents=full_prompt,
+                        config=types.GenerateContentConfig(
+                            response_modalities=["IMAGE"],
+                            temperature=0.7,
+                        ),
+                    )
+                    images, notes = _extract_images_from_response(response_img_only, prompt, aspect_ratio)
+                    if images:
+                        return images, "\n".join(notes).strip()
+                except Exception as err2:
+                    last_err = err2
             if _is_retryable_error(err):
                 continue
             raise
@@ -1899,6 +2035,52 @@ def generate_ai_image(
     if last_err is not None and not last_notes:
         raise last_err
     return [], last_notes
+
+
+def build_ai_song_package(
+    client: genai.Client | None,
+    model_id: str,
+    platform_name: str,
+    title_hint: str,
+    genre: str,
+    mood: str,
+    bpm: int,
+    vocals: str,
+    language: str,
+    idea_or_lyrics: str,
+) -> dict:
+    prompt = (
+        f"Sei un produttore musicale e autore esperto per generatori AI musicali come {platform_name}.\n"
+        f"Crea un pacchetto canzone completo in lingua {language}:\n"
+        f"- Titolo provvisorio: {title_hint or 'Senza titolo'}\n"
+        f"- Genere: {genre}\n"
+        f"- Mood / Atmosfera: {mood}\n"
+        f"- BPM indicativo: {bpm}\n"
+        f"- Voce / Arrangiamento: {vocals}\n"
+        f"- Idea o testo di partenza: {idea_or_lyrics}\n\n"
+        "Restituisci in modo chiaro:\n"
+        "1. **STYLE / PROMPT TAGS** (pronti da incollare su Suno v6 / ElevenLabs Music / MiniMax Music 3.0 / Mureka)\n"
+        "2. **STRUMENTI & MIX** (batteria, basso, synth/chitarre, produzione)\n"
+        "3. **TESTO STRUTTURATO** con tag `[Intro]`, `[Verse 1]`, `[Pre-Chorus]`, `[Chorus]`, `[Verse 2]`, `[Bridge]`, `[Chorus]`, `[Outro]`."
+    )
+    output = _call_text_with_fallback(
+        client=client,
+        model_id=model_id,
+        contents=prompt,
+        system_instruction="Sei un music producer e songwriter professionista. Scrivi testi ritmati, cantabili e prompt efficaci.",
+        temperature=0.65,
+    )
+    return {
+        "title": title_hint.strip() or f"{genre} Track",
+        "platform": platform_name,
+        "genre": genre,
+        "mood": mood,
+        "bpm": bpm,
+        "vocals": vocals,
+        "language": language,
+        "content": output or "Nessun contenuto generato.",
+        "time": _format_italian_dt(),
+    }
 
 
 def format_chat_markdown(messages: list[dict], title: str) -> str:
@@ -1921,6 +2103,7 @@ def export_backup_json() -> str:
         "custom_timezone": st.session_state.custom_timezone,
         "chats": st.session_state.chats,
         "price_items": st.session_state.price_items,
+        "generated_songs": st.session_state.generated_songs,
         "behavior_prompt": st.session_state.behavior_prompt,
         "response_style_prompt": st.session_state.response_style_prompt,
         "custom_language_rule": st.session_state.custom_language_rule,
@@ -1987,76 +2170,92 @@ def run_assistant_turn(
         and _should_trigger_web_search(user_text)
     )
 
-    if re.search(r"\b(wiki|wikipedia)\b", user_text, re.IGNORECASE) and not attachments:
-        wiki_topic = re.sub(
-            r"\b(cerca su|su|in|from|search|wiki|wikipedia|dimmi|cosa dice)\b",
-            " ",
-            user_text,
-            flags=re.IGNORECASE,
+    with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
+        status_box = st.empty()
+        status_box.markdown(
+            thinking_dots_html("Ricerca sul web in corso..." if use_search_in_chat else "Sto pensando..."),
+            unsafe_allow_html=True,
         )
-        wiki_topic = " ".join(wiki_topic.split()).strip(" :,-?")
-        if wiki_topic:
-            w_res = search_wikipedia(wiki_topic, lang=wiki_lang)
-            if w_res.get("ok"):
-                st.session_state.wiki_result = w_res
-                st.session_state.wiki_error = ""
+
+        if re.search(r"\b(wiki|wikipedia)\b", user_text, re.IGNORECASE) and not attachments:
+            wiki_topic = re.sub(
+                r"\b(cerca su|su|in|from|search|wiki|wikipedia|dimmi|cosa dice)\b",
+                " ",
+                user_text,
+                flags=re.IGNORECASE,
+            )
+            wiki_topic = " ".join(wiki_topic.split()).strip(" :,-?")
+            if wiki_topic:
+                w_res = search_wikipedia(wiki_topic, lang=wiki_lang)
+                if w_res.get("ok"):
+                    st.session_state.wiki_result = w_res
+                    st.session_state.wiki_error = ""
+                    api_prompt_text = (
+                        f"{user_text}\n\n"
+                        f"[Wikipedia Source: {w_res['title']} ({w_res['lang']}.wikipedia.org) - {w_res['url']}]\n"
+                        f"{w_res['extract'][:1500]}"
+                    )
+        elif use_search_in_chat:
+            web_snippets, _ = _fetch_web_snippets(user_text, lang=wiki_lang)
+            if web_snippets:
+                target_lang_hint = "Italian" if language_choice == "Auto // Any Language in the World" else language_choice
                 api_prompt_text = (
                     f"{user_text}\n\n"
-                    f"[Wikipedia Source: {w_res['title']} ({w_res['lang']}.wikipedia.org) - {w_res['url']}]\n"
-                    f"{w_res['extract'][:1500]}"
+                    f"[LIVE WEB SEARCH DATA - {_now_local().strftime('%Y-%m-%d %H:%M')}]:\n"
+                    f"{web_snippets[:3500]}\n"
+                    f"[Use the live web data above to give an accurate answer and reply in {target_lang_hint} "
+                    f"unless the user explicitly wrote in another language.]"
                 )
-    elif use_search_in_chat:
-        web_snippets, _ = _fetch_web_snippets(user_text, lang=wiki_lang)
-        if web_snippets:
-            target_lang_hint = "Italian" if language_choice == "Auto // Any Language in the World" else language_choice
-            api_prompt_text = (
-                f"{user_text}\n\n"
-                f"[LIVE WEB SEARCH DATA - {_now_local().strftime('%Y-%m-%d %H:%M')}]:\n"
-                f"{web_snippets[:3500]}\n"
-                f"[Use the live web data above to give an accurate answer and reply in {target_lang_hint} "
-                f"unless the user explicitly wrote in another language.]"
-            )
 
-    client = get_client(clean_key) if clean_key else None
-    effective_turns = max(1, min(int(memory_turns), 12))
-    contents = build_contents(chat["messages"], effective_turns)
-    raw_recent = chat["messages"][-effective_turns:]
-    if api_prompt_text != user_text:
-        if contents and contents[-1].role == "user":
-            contents[-1] = types.Content(
-                role="user",
-                parts=[types.Part.from_text(text=api_prompt_text)]
-                + [
-                    types.Part.from_bytes(data=att["bytes"], mime_type=att["mime_type"])
-                    for att in attachments
-                    if att.get("kind") != "text_doc" and "bytes" in att and "mime_type" in att
-                ],
-            )
-        if raw_recent and raw_recent[-1].get("role") == "user":
-            raw_recent = list(raw_recent)
-            raw_recent[-1] = {**raw_recent[-1], "content": api_prompt_text}
+        status_box.markdown(thinking_dots_html("Sto scrivendo la risposta..."), unsafe_allow_html=True)
 
-    st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
+        client = get_client(clean_key) if clean_key else None
+        effective_turns = max(1, min(int(memory_turns), 12))
+        contents = build_contents(chat["messages"], effective_turns)
+        raw_recent = chat["messages"][-effective_turns:]
+        if api_prompt_text != user_text:
+            if contents and contents[-1].role == "user":
+                contents[-1] = types.Content(
+                    role="user",
+                    parts=[types.Part.from_text(text=api_prompt_text)]
+                    + [
+                        types.Part.from_bytes(data=att["bytes"], mime_type=att["mime_type"])
+                        for att in attachments
+                        if att.get("kind") != "text_doc" and "bytes" in att and "mime_type" in att
+                    ],
+                )
+            if raw_recent and raw_recent[-1].get("role") == "user":
+                raw_recent = list(raw_recent)
+                raw_recent[-1] = {**raw_recent[-1], "content": api_prompt_text}
 
-    with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
+        st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
+
         try:
-            reply = st.write_stream(
-                generate_stream(
-                    client,
-                    model_id,
-                    contents,
-                    system_instruction,
-                    temperature,
-                    use_google_search=False,
-                    raw_messages=raw_recent,
-                )
-            )
+            chunks: list[str] = []
+            stream_area = st.empty()
+            for piece in generate_stream(
+                client,
+                model_id,
+                contents,
+                system_instruction,
+                temperature,
+                use_google_search=False,
+                raw_messages=raw_recent,
+            ):
+                if not chunks:
+                    status_box.empty()
+                chunks.append(piece)
+                stream_area.markdown("".join(chunks))
+
+            status_box.empty()
+            reply = "".join(chunks).strip()
             if not reply:
                 reply = "Nessuna risposta testuale ricevuta dal modello."
-                st.markdown(reply)
+                stream_area.markdown(reply)
             st.session_state.last_latency_sec = round(time.perf_counter() - t_start, 2)
             chat["messages"].append({"role": "assistant", "content": reply})
         except Exception as e:
+            status_box.empty()
             error_text = str(e)
             if "429" in error_text or "RESOURCE_EXHAUSTED" in error_text:
                 st.error(
@@ -2390,6 +2589,8 @@ with st.sidebar:
                         st.session_state.active_chat_id = valid_chats[0]["id"]
                 if isinstance(loaded.get("price_items"), dict):
                     st.session_state.price_items = loaded["price_items"]
+                if isinstance(loaded.get("generated_songs"), list):
+                    st.session_state.generated_songs = loaded["generated_songs"]
                 if isinstance(loaded.get("behavior_prompt"), str):
                     st.session_state.behavior_prompt = loaded["behavior_prompt"]
                 if isinstance(loaded.get("response_style_prompt"), str):
@@ -2447,7 +2648,7 @@ st.markdown(
             {header_icon_html}
             <div class="gemini-title">Gemini</div>
         </div>
-        <div class="gemini-subtitle">Live Search, Image Studio, Wikipedia & All Languages</div>
+        <div class="gemini-subtitle">Live Search, Image Studio, Music Studio, Wikipedia & All Languages</div>
         {status_html}
         <span class="gemini-badge">📍 {html.escape(st.session_state.origin_country)} // {html.escape(_get_tz_name())}</span>
     </div>
@@ -2456,10 +2657,11 @@ st.markdown(
 )
 render_live_clock(_get_tz_name(), f"🕒 {_get_tz_name()}", clock_id="clock-header-active")
 
-tab_chat, tab_live_search, tab_image_gen, tab_wiki, tab_tracker = st.tabs([
+tab_chat, tab_live_search, tab_image_gen, tab_music_studio, tab_wiki, tab_tracker = st.tabs([
     "NEURAL CHAT",
     "LIVE SEARCH // CHI È & WEB",
     "IMAGE STUDIO // GENERA IMMAGINI",
+    "MUSIC STUDIO // AI CANZONI",
     "WIKIPEDIA // LOOKUP",
     "PRICE TRACKER // KEEPA",
 ])
@@ -2513,10 +2715,13 @@ with tab_chat:
         st.session_state.skill_map_output = ""
         st.rerun()
 
+    extra_anim_slot = st.empty()
+
     if raw_truth_clicked:
         if not has_any_provider_key:
             st.warning("ACCESS DENIED: enter an API Key or configure a local model first.")
         else:
+            extra_anim_slot.markdown(thinking_dots_html("Sto pensando (Raw Truth)..."), unsafe_allow_html=True)
             client = get_client(clean_key) if clean_key else None
             st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
             raw_truth_prompt = (
@@ -2544,11 +2749,14 @@ with tab_chat:
                 ) or "No response."
             except Exception as e:
                 st.error(f"Raw Truth error: {e}")
+            finally:
+                extra_anim_slot.empty()
 
     if dossier_clicked:
         if not has_any_provider_key:
             st.warning("ACCESS DENIED: enter an API Key or configure a local model first.")
         else:
+            extra_anim_slot.markdown(thinking_dots_html("Sto pensando (Dossier)..."), unsafe_allow_html=True)
             client = get_client(clean_key) if clean_key else None
             st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
             dossier_prompt = (
@@ -2576,11 +2784,14 @@ with tab_chat:
                 ) or "No extractable data."
             except Exception as e:
                 st.error(f"Dossier error: {e}")
+            finally:
+                extra_anim_slot.empty()
 
     if what_if_clicked:
         if not has_any_provider_key:
             st.warning("ACCESS DENIED: enter an API Key or configure a local model first.")
         else:
+            extra_anim_slot.markdown(thinking_dots_html("Sto pensando (What-If)..."), unsafe_allow_html=True)
             client = get_client(clean_key) if clean_key else None
             st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
             what_if_prompt = (
@@ -2606,11 +2817,14 @@ with tab_chat:
                 ) or "No scenario generated."
             except Exception as e:
                 st.error(f"What-If Lab error: {e}")
+            finally:
+                extra_anim_slot.empty()
 
     if skill_map_clicked:
         if not has_any_provider_key:
             st.warning("ACCESS DENIED: enter an API Key or configure a local model first.")
         else:
+            extra_anim_slot.markdown(thinking_dots_html("Sto pensando (4 Competenze)..."), unsafe_allow_html=True)
             client = get_client(clean_key) if clean_key else None
             st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
             skill_prompt = (
@@ -2639,6 +2853,8 @@ with tab_chat:
                 ) or "No competence breakdown generated."
             except Exception as e:
                 st.error(f"4 Competenze error: {e}")
+            finally:
+                extra_anim_slot.empty()
 
     if st.session_state.raw_truth_output:
         st.markdown(
@@ -2716,24 +2932,33 @@ with tab_chat:
             st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
             t_regen = time.perf_counter()
             with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
+                regen_dots = st.empty()
+                regen_dots.markdown(thinking_dots_html("Sto rigenerando..."), unsafe_allow_html=True)
                 try:
-                    reply = st.write_stream(
-                        generate_stream(
-                            client,
-                            active_model_id,
-                            contents,
-                            system_instruction,
-                            temperature,
-                            use_google_search=False,
-                            raw_messages=active_chat["messages"][-effective_turns:],
-                        )
-                    )
+                    chunks = []
+                    regen_area = st.empty()
+                    for piece in generate_stream(
+                        client,
+                        active_model_id,
+                        contents,
+                        system_instruction,
+                        temperature,
+                        use_google_search=False,
+                        raw_messages=active_chat["messages"][-effective_turns:],
+                    ):
+                        if not chunks:
+                            regen_dots.empty()
+                        chunks.append(piece)
+                        regen_area.markdown("".join(chunks))
+                    regen_dots.empty()
+                    reply = "".join(chunks).strip()
                     if not reply:
                         reply = "Nessuna risposta testuale ricevuta dal modello."
-                        st.markdown(reply)
+                        regen_area.markdown(reply)
                     st.session_state.last_latency_sec = round(time.perf_counter() - t_regen, 2)
                     active_chat["messages"].append({"role": "assistant", "content": reply})
                 except Exception as e:
+                    regen_dots.empty()
                     st.error(f"SYSTEM ERROR: {e}")
 
     st.markdown(
@@ -2878,15 +3103,18 @@ with tab_live_search:
         if not has_any_provider_key:
             st.warning("ACCESS DENIED: enter an API Key or configure a local model first.")
         else:
-            with st.spinner("Ricerca web in corso..."):
-                try:
-                    client = get_client(clean_key) if clean_key else None
-                    st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
-                    st.session_state.live_search_result = run_live_web_query(
-                        client, active_model_id, chosen_live_q, system_instruction
-                    )
-                except Exception as e:
-                    st.error(f"Errore Live Search: {e}")
+            ls_anim = st.empty()
+            ls_anim.markdown(thinking_dots_html("Ricerca sul web in corso..."), unsafe_allow_html=True)
+            try:
+                client = get_client(clean_key) if clean_key else None
+                st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
+                st.session_state.live_search_result = run_live_web_query(
+                    client, active_model_id, chosen_live_q, system_instruction
+                )
+            except Exception as e:
+                st.error(f"Errore Live Search: {e}")
+            finally:
+                ls_anim.empty()
 
     ls_res = st.session_state.live_search_result
     if isinstance(ls_res, dict) and ls_res.get("answer"):
@@ -2938,7 +3166,7 @@ with tab_image_gen:
         st.session_state.image_custom_model = st.text_input(
             "Custom Image Model Slug",
             value=st.session_state.image_custom_model,
-            placeholder="gemini-nano-banana-2.1",
+            placeholder="gemini-nano-banana-3",
             key="img_custom_slug_input",
         )
 
@@ -2948,42 +3176,45 @@ with tab_image_gen:
         elif not img_prompt.strip():
             st.warning("Scrivi prima una descrizione per l'immagine da generare.")
         else:
-            with st.spinner("Generazione immagine in corso..."):
-                try:
-                    client = get_client(clean_key)
-                    st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
-                    imgs, img_notes = generate_ai_image(
-                        client,
-                        IMAGE_MODELS[img_model_label],
-                        img_prompt.strip(),
-                        aspect_ratio=img_aspect,
-                    )
-                    if imgs:
-                        for item_img in imgs:
-                            st.session_state.generated_images.insert(
-                                0,
-                                {
-                                    "bytes": item_img["bytes"],
-                                    "mime_type": item_img["mime_type"],
-                                    "name": item_img["name"],
-                                    "prompt": img_prompt.strip(),
-                                    "aspect": img_aspect,
-                                    "time": _format_italian_dt(),
-                                    "notes": img_notes,
-                                },
-                            )
-                        st.success("Immagine generata!")
-                    else:
-                        st.warning(
-                            img_notes
-                            or "Il modello non ha restituito file immagine. Prova a riformulare la descrizione o cambia modello."
+            img_anim = st.empty()
+            img_anim.markdown(thinking_dots_html("Generazione immagine in corso..."), unsafe_allow_html=True)
+            try:
+                client = get_client(clean_key)
+                st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
+                imgs, img_notes = generate_ai_image(
+                    client,
+                    IMAGE_MODELS[img_model_label],
+                    img_prompt.strip(),
+                    aspect_ratio=img_aspect,
+                )
+                if imgs:
+                    for item_img in imgs:
+                        st.session_state.generated_images.insert(
+                            0,
+                            {
+                                "bytes": item_img["bytes"],
+                                "mime_type": item_img["mime_type"],
+                                "name": item_img["name"],
+                                "prompt": img_prompt.strip(),
+                                "aspect": img_aspect,
+                                "time": _format_italian_dt(),
+                                "notes": img_notes,
+                            },
                         )
-                except Exception as e:
-                    error_text = str(e)
-                    if "429" in error_text or "RESOURCE_EXHAUSTED" in error_text:
-                        st.error("QUOTA LIMIT [429]: attendi qualche secondo e riprova.")
-                    else:
-                        st.error(f"Errore generazione immagine: {error_text}")
+                    st.success("Immagine generata!")
+                else:
+                    st.warning(
+                        img_notes
+                        or "Il modello non ha restituito file immagine con questa chiave/modello. Prova 'Gemini 2.5 Flash Image' o controlla che l'API Gemini abbia la generazione immagini abilitata."
+                    )
+            except Exception as e:
+                error_text = str(e)
+                if "429" in error_text or "RESOURCE_EXHAUSTED" in error_text:
+                    st.error("QUOTA LIMIT [429]: attendi qualche secondo e riprova.")
+                else:
+                    st.error(f"Errore generazione immagine: {error_text}")
+            finally:
+                img_anim.empty()
 
     if st.session_state.generated_images:
         if st.button("SVUOTA GALLERIA IMMAGINI", key="clear_img_gallery"):
@@ -3032,6 +3263,175 @@ with tab_image_gen:
                     )
                     st.success("Immagine aggiunta a NEURAL CHAT.")
 
+with tab_music_studio:
+    st.subheader("Music Studio // Le Migliori AI per Generare Canzoni")
+    st.caption(
+        "Genera testi completi, tag `[Verse]/[Chorus]`, prompt di stile ottimizzati per Suno v6, "
+        "ElevenLabs Music, MiniMax Music 3.0, Mureka e Stable Audio, oppure apri direttamente i portali AI musicali."
+    )
+
+    with st.expander("Piattaforme & Modelli AI Musicali Consigliati", expanded=True):
+        p_cols = st.columns(2)
+        for idx_p, plat in enumerate(AI_MUSIC_PLATFORMS):
+            with p_cols[idx_p % 2]:
+                st.markdown(
+                    f"""
+                    <div class="gemini-info-box">
+                        <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8; font-weight:600;">
+                            {html.escape(plat['name'])} · {html.escape(plat['badge'])}
+                        </div>
+                        <div style="font-size:0.84rem; margin-top:0.3rem; color:#e3e3e3;">
+                            {html.escape(plat['desc'])}
+                        </div>
+                        <div style="margin-top:0.45rem;">
+                            <a href="{plat['url']}" target="_blank" style="color:#8ab4f8; font-size:0.8rem;">Apri {html.escape(plat['name'])} ↗</a>
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+    m_col1, m_col2, m_col3 = st.columns([2, 1.5, 1.5])
+    song_platform = m_col1.selectbox(
+        "AI Target / Formato Prompt",
+        [p["name"] for p in AI_MUSIC_PLATFORMS] + ["Universale (Suno / ElevenLabs / MiniMax / Mureka)"],
+        index=0,
+        key="music_target_platform",
+    )
+    song_genre = m_col2.selectbox(
+        "Genere Musicale",
+        [
+            "Trap / Hip-Hop Italiano",
+            "Pop / Synth-Pop",
+            "Indie Rock / Alternative",
+            "EDM / House / Techno",
+            "Lo-Fi / Chillhop",
+            "R&B / Soul",
+            "Cinematic / Epic Orchestral",
+            "Acoustic / Folk",
+        ],
+        index=0,
+        key="music_genre_select",
+    )
+    song_vocals = m_col3.selectbox(
+        "Voce / Strumentale",
+        [
+            "Voce maschile cantata + rap",
+            "Voce femminile melodica",
+            "Duetto / Coro potente",
+            "Solo strumentale (No voce)",
+        ],
+        index=0,
+        key="music_vocals_select",
+    )
+
+    s_col1, s_col2, s_col3 = st.columns([2, 1, 1])
+    song_title = s_col1.text_input(
+        "Titolo canzone (opzionale)",
+        placeholder="Es. Luci su Milano / Notte Senza Fine",
+        key="music_title_input",
+    )
+    song_mood = s_col2.text_input(
+        "Mood / Vibe",
+        value="Energetico, notturno, malinconico",
+        key="music_mood_input",
+    )
+    song_bpm = s_col3.number_input(
+        "BPM",
+        min_value=60,
+        max_value=200,
+        value=120,
+        step=2,
+        key="music_bpm_input",
+    )
+
+    song_lang = st.selectbox(
+        "Lingua del testo",
+        ["Italian", "English", "Spanish", "French", "German", "Instrumental"],
+        index=0,
+        key="music_lang_select",
+    )
+    song_idea = st.text_area(
+        "Idea, storia o testo da trasformare in canzone",
+        placeholder="Es. Parla di una corsa in auto a mezzanotte dopo una vittoria, con ritornello super orecchiabile...",
+        height=95,
+        key="music_idea_input",
+    )
+
+    gen_song_clicked = st.button("GENERA TESTO, STYLE TAGS & PROMPT CANZONE", use_container_width=True, key="btn_gen_song")
+
+    if gen_song_clicked:
+        if not has_any_provider_key:
+            st.warning("ACCESS DENIED: inserisci una API Key (es. Gemini, Groq, OpenRouter) nella sidebar per generare la canzone.")
+        elif not song_idea.strip() and not song_title.strip():
+            st.warning("Scrivi almeno un'idea o un titolo per la canzone.")
+        else:
+            song_anim = st.empty()
+            song_anim.markdown(thinking_dots_html("Sto componendo testo e prompt musicale..."), unsafe_allow_html=True)
+            try:
+                client = get_client(clean_key) if clean_key else None
+                st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
+                song_pkg = build_ai_song_package(
+                    client=client,
+                    model_id=active_model_id,
+                    platform_name=song_platform,
+                    title_hint=song_title,
+                    genre=song_genre,
+                    mood=song_mood,
+                    bpm=int(song_bpm),
+                    vocals=song_vocals,
+                    language=song_lang,
+                    idea_or_lyrics=song_idea.strip() or f"Canzone a tema {song_title.strip()}",
+                )
+                st.session_state.generated_songs.insert(0, song_pkg)
+                st.success("Pacchetto canzone generato!")
+            except Exception as e:
+                st.error(f"Errore generazione canzone: {e}")
+            finally:
+                song_anim.empty()
+
+    if st.session_state.generated_songs:
+        if st.button("SVUOTA CANZONI SALVATE", key="clear_songs_btn"):
+            st.session_state.generated_songs = []
+            st.rerun()
+
+        for idx_s, s_item in enumerate(st.session_state.generated_songs):
+            st.markdown(
+                f"""
+                <div class="gemini-info-box">
+                    <div class="gemini-subtitle" style="margin-top:0; color:#8ab4f8;">
+                        TRACK #{len(st.session_state.generated_songs) - idx_s} // {html.escape(s_item['title'])} // {html.escape(s_item['platform'])} // {s_item['bpm']} BPM // {html.escape(s_item['time'])}
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            st.markdown(s_item["content"])
+            sc1, sc2 = st.columns(2)
+            with sc1:
+                safe_fname = re.sub(r"[^a-zA-Z0-9_-]+", "_", s_item["title"]).strip("_") or "canzone_ai"
+                st.download_button(
+                    "SCARICA TESTO & PROMPT (.TXT)",
+                    data=s_item["content"],
+                    file_name=f"{safe_fname}.txt",
+                    mime="text/plain",
+                    key=f"dl_song_{idx_s}",
+                    use_container_width=True,
+                )
+            with sc2:
+                if st.button("INVIA IN NEURAL CHAT", key=f"send_song_{idx_s}", use_container_width=True):
+                    update_chat_title_if_needed(active_chat, f"Canzone: {s_item['title']}")
+                    active_chat["messages"].append({
+                        "role": "user",
+                        "content": f"Canzone generata ({s_item['platform']}): {s_item['title']}",
+                        "attachments": [],
+                    })
+                    active_chat["messages"].append({
+                        "role": "assistant",
+                        "content": s_item["content"],
+                    })
+                    st.success("Canzone inviata in NEURAL CHAT.")
+
 with tab_wiki:
     st.subheader("Wikipedia // Knowledge Lookup")
     st.caption(
@@ -3048,18 +3448,23 @@ with tab_wiki:
     wiki_lang_choice = w_col2.selectbox("Edizione Wikipedia", wiki_lang_options, index=0)
 
     if st.button("CERCA SU WIKIPEDIA", use_container_width=True):
-        target_wiki_lang = (
-            _resolve_wiki_lang(language_choice, wiki_query)
-            if wiki_lang_choice == "Auto / Lingua Attiva"
-            else LANGUAGE_WIKI_CODES.get(wiki_lang_choice, "it")
-        )
-        res = search_wikipedia(wiki_query, lang=target_wiki_lang)
-        if res.get("ok"):
-            st.session_state.wiki_result = res
-            st.session_state.wiki_error = ""
-        else:
-            st.session_state.wiki_result = None
-            st.session_state.wiki_error = res.get("error", "Errore sconosciuto.")
+        wiki_anim = st.empty()
+        wiki_anim.markdown(thinking_dots_html("Ricerca su Wikipedia in corso..."), unsafe_allow_html=True)
+        try:
+            target_wiki_lang = (
+                _resolve_wiki_lang(language_choice, wiki_query)
+                if wiki_lang_choice == "Auto / Lingua Attiva"
+                else LANGUAGE_WIKI_CODES.get(wiki_lang_choice, "it")
+            )
+            res = search_wikipedia(wiki_query, lang=target_wiki_lang)
+            if res.get("ok"):
+                st.session_state.wiki_result = res
+                st.session_state.wiki_error = ""
+            else:
+                st.session_state.wiki_result = None
+                st.session_state.wiki_error = res.get("error", "Errore sconosciuto.")
+        finally:
+            wiki_anim.empty()
 
     if st.session_state.wiki_error:
         st.warning(st.session_state.wiki_error)
@@ -3120,7 +3525,7 @@ with tab_tracker:
         prod_name = c1.text_input("Product", placeholder="e.g. NVMe SSD 1TB")
         prod_link_or_asin = c2.text_input(
             "Amazon URL or ASIN (optional)",
-            placeholder="https://www.amazon.it/dp/B0... or B0...",
+            placeholder="[https://www.amazon.it/dp/B0](https://www.amazon.it/dp/B0)... or B0...",
         )
         target_price = c3.number_input("Target (€)", min_value=0.5, max_value=20000.0, value=99.0, step=1.0)
 
@@ -3223,17 +3628,19 @@ with tab_tracker:
                 if not has_any_provider_key:
                     st.warning("ACCESS DENIED: enter an API Key or configure a local model first.")
                 else:
-                    advice_prompt = (
-                        f"Analyze product '{selected_prod}' (ASIN: {item.get('asin') or 'n/a'}): "
-                        f"current price {latest_price:.2f} €, target {target:.2f} €, "
-                        f"min {min_price:.2f} €, max {max_price:.2f} €, avg {avg_price:.2f} €, "
-                        f"history {hist}. Is it worth buying now or waiting?"
-                    )
-                    update_chat_title_if_needed(active_chat, f"Tracker: {selected_prod}")
-                    active_chat["messages"].append({"role": "user", "content": advice_prompt})
-                    client = get_client(clean_key) if clean_key else None
-                    st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
+                    tr_anim = st.empty()
+                    tr_anim.markdown(thinking_dots_html("Sto analizzando il prezzo..."), unsafe_allow_html=True)
                     try:
+                        advice_prompt = (
+                            f"Analyze product '{selected_prod}' (ASIN: {item.get('asin') or 'n/a'}): "
+                            f"current price {latest_price:.2f} €, target {target:.2f} €, "
+                            f"min {min_price:.2f} €, max {max_price:.2f} €, avg {avg_price:.2f} €, "
+                            f"history {hist}. Is it worth buying now or waiting?"
+                        )
+                        update_chat_title_if_needed(active_chat, f"Tracker: {selected_prod}")
+                        active_chat["messages"].append({"role": "user", "content": advice_prompt})
+                        client = get_client(clean_key) if clean_key else None
+                        st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
                         reply = "".join(
                             generate_stream(
                                 client,
@@ -3248,6 +3655,8 @@ with tab_tracker:
                         st.success("Analysis added to NEURAL CHAT.")
                     except Exception as e:
                         st.error(f"Error: {e}")
+                    finally:
+                        tr_anim.empty()
         with col_b:
             if st.button("REMOVE", use_container_width=True):
                 del st.session_state.price_items[selected_prod]
@@ -3264,18 +3673,20 @@ with tab_tracker:
                 elif p_a == p_b:
                     st.warning("Select two different products.")
                 else:
-                    info_a = st.session_state.price_items[p_a]
-                    info_b = st.session_state.price_items[p_b]
-                    cmp_prompt = (
-                        f"Compare with a concise table (pros, cons, value for money):\n"
-                        f"- {p_a}: current {info_a['history'][-1]['prezzo']:.2f} €, target {info_a['target']:.2f} €\n"
-                        f"- {p_b}: current {info_b['history'][-1]['prezzo']:.2f} €, target {info_b['target']:.2f} €"
-                    )
-                    update_chat_title_if_needed(active_chat, f"VS: {p_a} / {p_b}")
-                    active_chat["messages"].append({"role": "user", "content": cmp_prompt})
-                    client = get_client(clean_key) if clean_key else None
-                    st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
+                    cmp_anim = st.empty()
+                    cmp_anim.markdown(thinking_dots_html("Sto confrontando i prodotti..."), unsafe_allow_html=True)
                     try:
+                        info_a = st.session_state.price_items[p_a]
+                        info_b = st.session_state.price_items[p_b]
+                        cmp_prompt = (
+                            f"Compare with a concise table (pros, cons, value for money):\n"
+                            f"- {p_a}: current {info_a['history'][-1]['prezzo']:.2f} €, target {info_a['target']:.2f} €\n"
+                            f"- {p_b}: current {info_b['history'][-1]['prezzo']:.2f} €, target {info_b['target']:.2f} €"
+                        )
+                        update_chat_title_if_needed(active_chat, f"VS: {p_a} / {p_b}")
+                        active_chat["messages"].append({"role": "user", "content": cmp_prompt})
+                        client = get_client(clean_key) if clean_key else None
+                        st.session_state.last_call_time = _now_local().strftime("%H:%M:%S")
                         reply = "".join(
                             generate_stream(
                                 client,
@@ -3290,3 +3701,5 @@ with tab_tracker:
                         st.success("Comparison added to NEURAL CHAT.")
                     except Exception as e:
                         st.error(f"Error: {e}")
+                    finally:
+                        cmp_anim.empty()
